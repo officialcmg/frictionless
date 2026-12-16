@@ -15,7 +15,7 @@ A push to `main` deploys everything that changed. Vercel and Railway are each co
 
 | Host | Project | Address |
 |---|---|---|
-| Vercel | `chrismgs-projects/frictionless` | https://frictionless-seven.vercel.app |
+| Vercel | `chrismgs-projects/frictionless` | https://frictionless.chrismg.dev |
 | Railway | `Frictionless`, environment `production` | https://api-production-bbac87a0.up.railway.app (`api`) |
 
 ## Railway settings
@@ -36,13 +36,13 @@ Node runs the TypeScript directly, so there is nothing to compile. The build com
 Variables:
 
 - Both: `DATABASE_URL=${{Postgres.DATABASE_URL}}` and `RAILPACK_NODE_VERSION=24`
-- `api`: `WEB_ORIGIN` (the exact Vercel production address), `KEYWAY_APP_ID` and `PORT=8080`, which the public domain points to
+- `api`: `WEB_ORIGIN=https://frictionless.chrismg.dev`, `KEYWAY_APP_ID` and `PORT=8080`, which the public domain points to
 
 ## Vercel settings
 
-Root Directory is `apps/web`. [vercel.json](../apps/web/vercel.json) limits deployments to `main`, because sign-in only works on the registered address. Set `API_ORIGIN` (the `api` public address) and `NEXT_PUBLIC_KEYWAY_APP_ID` for Production. Both are read during the build, so redeploy after changing them.
+Root Directory is `apps/web`. Vercel installs only that workspace's packages, so everything its build needs, including types, must be listed in `apps/web/package.json`. [vercel.json](../apps/web/vercel.json) limits deployments to `main`, because sign-in only works on the registered address. Set `API_ORIGIN` (the `api` public address) and `NEXT_PUBLIC_KEYWAY_APP_ID` for Production. Both are read during the build, so redeploy after changing them.
 
-The production address must also be an allowed origin in the [KeyWay dashboard](https://ckbkeyway.dev/dashboard).
+The main address is `https://frictionless.chrismg.dev`, and `frictionless-seven.vercel.app` redirects to it. It is also an allowed origin in the [KeyWay dashboard](https://ckbkeyway.dev/dashboard).
 
 ## Order for a release that changes both sides
 
