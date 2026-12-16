@@ -23,6 +23,13 @@ async function look(page: Page, name: string, project: string) {
   }));
   expect(result, name).toEqual({ sideways: expect.any(Number), broken: 0 });
   expect(result.sideways, name).toBeLessThanOrEqual(0);
+  const size = page.viewportSize()!;
+  if (size.width < 600) {
+    // The narrowest phones we support.
+    await page.setViewportSize({ width: 360, height: size.height });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${name} at 360`).toBeLessThanOrEqual(0);
+    await page.setViewportSize(size);
+  }
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/${project}-${name}.png`, fullPage: true });
 }
 
@@ -74,6 +81,10 @@ test("a researcher runs a study and two testers take part", async ({ browser }, 
   const link = await owner.getByLabel("Study link").inputValue();
   expect(await owner.evaluate(() => navigator.clipboard.readText())).toBe(link);
 
+  await owner.getByRole("link", { name: "View study" }).click();
+  await expect(owner.getByRole("heading", { name: "Waiting for testers" })).toBeVisible();
+  await look(owner, "05b-waiting", project.name);
+
   // First tester gets stuck
   const maya = await person(browser, options);
   await maya.goto("/explore");
@@ -120,7 +131,7 @@ test("a researcher runs a study and two testers take part", async ({ browser }, 
   await expect(maya.getByRole("heading", { name: "Feedback sent." })).toBeVisible();
   await look(maya, "10-sent", project.name);
   await maya.getByRole("link", { name: "View earnings" }).click();
-  await expect(maya.getByText("CKB Keyway · In review")).toBeVisible();
+  await expect(maya.getByText("Test reward · In review")).toBeVisible();
   await look(maya, "11-earnings", project.name);
 
   // Second tester finishes, without a pin. The study is then full.
@@ -191,7 +202,31 @@ test("a researcher runs a study and two testers take part", async ({ browser }, 
   await look(owner, "20-payouts", project.name);
 
   await maya.reload();
-  await expect(maya.getByText("Accepted · Waiting for payment")).toBeVisible();
+  await expect(maya.getByText("Test reward · Accepted · Waiting for payment")).toBeVisible();
+
+  // The account page, and a chosen name reaching the researcher
+  await maya.getByRole("link", { name: "Account" }).click();
+  await look(maya, "21-account", project.name);
+  await maya.getByRole("button", { name: "Add a name" }).click();
+  await maya.getByLabel("How you appear in studies").fill("Maya");
+  await maya.getByRole("button", { name: "Save changes" }).click();
+  await expect(maya.getByRole("button", { name: "Maya" })).toBeVisible();
+  await expect(maya.getByRole("link", { name: "Account" })).toHaveText("M");
+  await owner.goto("/studies");
+  await owner.getByRole("link", { name: "View study" }).click();
+  await owner.getByRole("link", { name: "Responses" }).click();
+  await expect(owner.getByRole("heading", { name: "Maya" })).toBeVisible();
+  await expect(owner.getByRole("heading", { name: "Participant 2" })).toBeVisible();
+  await owner.getByRole("link", { name: "Payments" }).click();
+  await look(owner, "22-payments", project.name);
+  await owner.getByRole("link", { name: "Study spending" }).click();
+  await expect(owner.getByText("0 paid · 2 awaiting approval")).toBeVisible();
+  await look(owner, "23-spending", project.name);
+  await owner.getByRole("link", { name: "How balances work" }).click();
+  await expect(owner.getByRole("heading", { name: "How balances work" })).toBeVisible();
+  await look(owner, "24-how", project.name);
+  await maya.getByRole("button", { name: "Sign out" }).click();
+  await expect(maya.getByRole("heading", { name: "You built it." })).toBeVisible();
 });
 
 test("signed-out visitors can read an invitation but not private pages", async ({ page, context }) => {

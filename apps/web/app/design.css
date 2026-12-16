@@ -38,6 +38,7 @@ strong, b { font-weight:650; }
 .av1 { background:#dce1ff; color:#1e3fcb; }
 .av2 { background:#fce3c6; color:#854327; }
 .hero { margin:0 2.7cqw; display:flex; align-items:center; position:relative; height:49.4cqw; isolation:isolate; }
+.portrait{position:absolute;right:-2.7cqw;top:0;bottom:0;width:53cqw;z-index:-1;background:url(/hero.webp) right -5.55cqw/100cqw auto no-repeat;clip-path:polygon(10% 0,100% 0,100% 100%,0 100%,0 68%,10% 68%)}
 .hero h1 { font-size:8.25cqw; letter-spacing:-.082em; line-height:.92; font-weight:745; color:#080809; }
 .hero em, .display { font-family:var(--font-display), Georgia,serif; font-weight:400; font-style:italic; letter-spacing:-.045em; }
 .hero em { font:italic 10.1cqw/.97 Georgia,serif; color:var(--b); letter-spacing:-.077em; }
@@ -156,6 +157,7 @@ strong, b { font-weight:650; }
   .hero .row { gap:5cqw; }
   .hero button { font-size:4.2cqw; }
   .hero .primary { min-height:49px; padding:0 21px; }
+  .portrait{position:relative;width:100cqw;height:92cqw;top:auto;right:auto;margin:22px -5cqw 0;background-position:right -10.5cqw;background-size:188cqw auto}
   .steps { display:flex; flex-direction:column; gap:20px; padding:26px 0; margin:0 5cqw; }
   .steps h3 { font-size:21px; gap:18px; }
   .steps h3+h3 { border:0; padding:0; }

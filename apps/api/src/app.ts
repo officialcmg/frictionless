@@ -2,11 +2,12 @@ import { createHash, randomBytes } from "node:crypto";
 import cookie, { type CookieSerializeOptions } from "@fastify/cookie";
 import Fastify, { LogController, type FastifyInstance, type FastifyRequest } from "fastify";
 import { z } from "zod";
-import { challengeMessage, type ChallengeResponse, type ErrorResponse, type Me } from "@frictionless/contracts";
+import { challengeMessage, nameRequest, type ChallengeResponse, type ErrorResponse, type Me } from "@frictionless/contracts";
 import { transaction, type Pool } from "@frictionless/db";
 import { registerAttempts } from "./attempts.ts";
 import type { Config } from "./config.ts";
 import { HttpError, parse } from "./http.ts";
+import { registerPayments } from "./payments.ts";
 import { verifiedIdentity } from "./signature.ts";
 import { registerStudies } from "./studies.ts";
 
@@ -26,7 +27,7 @@ const hash = (value: string) => createHash("sha256").update(value).digest();
 const token = () => randomBytes(32).toString("base64url");
 
 export function buildApp(
-  config: Pick<Config, "webOrigin" | "keywayAppId" | "secureCookies" | "linkSecret">,
+  config: Pick<Config, "webOrigin" | "keywayAppId" | "secureCookies" | "linkSecret" | "payments">,
   pool: Pool,
   options: { logger?: boolean } = {},
 ): FastifyInstance {
@@ -78,14 +79,17 @@ export function buildApp(
   app.setNotFoundHandler((_request, reply) =>
     reply.status(404).send({ error: { code: "not_found", message: "Not found." } } satisfies ErrorResponse));
 
-  async function currentUser(request: FastifyRequest): Promise<{ id: string } | null> {
+  const canPay = (id: string) => config.payments === "on" || config.payments.split(",").includes(id);
+
+  async function currentUser(request: FastifyRequest): Promise<Me["user"]> {
     const value = request.cookies[names.session];
     if (!value) return null;
     const { rows } = await pool.query(
-      "select user_id as id from sessions where token_hash = $1 and revoked_at is null and expires_at > now()",
+      `select u.id, u.signer_identity as identity, u.display_name as name from sessions s join users u on u.id = s.user_id
+       where s.token_hash = $1 and s.revoked_at is null and s.expires_at > now()`,
       [hash(value)],
     );
-    return rows[0] ?? null;
+    return rows[0] ? { ...rows[0], payments: canPay(rows[0].id) } : null;
   }
 
   app.get("/health", async () => {
@@ -125,10 +129,10 @@ export function buildApp(
 
     const sessionToken = token();
     const previous = request.cookies[names.session];
-    const id = await transaction(pool, async (db) => {
+    const { id, name } = await transaction(pool, async (db) => {
       const user = await db.query(
         `insert into users (signer_identity) values ($1)
-         on conflict (signer_identity) do update set signer_identity = excluded.signer_identity returning id`,
+         on conflict (signer_identity) do update set signer_identity = excluded.signer_identity returning id, display_name as name`,
         [identity],
       );
       if (previous) await db.query("update sessions set revoked_at = now() where token_hash = $1 and revoked_at is null", [hash(previous)]);
@@ -136,10 +140,10 @@ export function buildApp(
         "insert into sessions (token_hash, user_id, expires_at) values ($1, $2, now() + make_interval(secs => $3))",
         [hash(sessionToken), user.rows[0].id, SESSION_SECONDS],
       );
-      return user.rows[0].id as string;
+      return user.rows[0] as { id: string; name: string | null };
     });
     reply.setCookie(names.session, sessionToken, { ...cookieOptions, maxAge: SESSION_SECONDS });
-    return { user: { id } };
+    return { user: { id, identity, name, payments: canPay(id) } };
   });
 
   app.post("/auth/logout", async (request, reply): Promise<Me> => {
@@ -155,7 +159,19 @@ export function buildApp(
     return user.id;
   }
 
+  app.put("/me/name", async (request): Promise<{ name: string }> => {
+    const userId = await requireUser(request);
+    const { name } = parse(nameRequest, request.body);
+    await pool.query("update users set display_name = $2 where id = $1", [userId, name]);
+    return { name };
+  });
+
   registerStudies(app, pool, requireUser, config.linkSecret);
   registerAttempts(app, pool, requireUser);
+  registerPayments(app, pool, async (request) => {
+    const id = await requireUser(request);
+    if (!canPay(id)) throw new HttpError(403, "payments_off", "Payments aren't switched on yet.");
+    return id;
+  });
   return app;
 }

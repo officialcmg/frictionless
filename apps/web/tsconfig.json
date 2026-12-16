@@ -17,6 +17,11 @@
     "esModuleInterop": true,
     "resolveJsonModule": true,
     "incremental": true,
+    "paths": {
+      "wallet-entry": [
+        "./components/wallet.tsx"
+      ]
+    },
     "allowImportingTsExtensions": true,
     "plugins": [
       {
@@ -30,7 +35,9 @@
     "**/*.ts",
     "**/*.tsx",
     ".next/types/**/*.ts",
-    ".next/dev/types/**/*.ts"
+    ".next/dev/types/**/*.ts",
+    ".next-simulated/types/**/*.ts",
+    ".next-simulated/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

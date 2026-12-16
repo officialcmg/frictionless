@@ -14,10 +14,18 @@ export default function config(phase: string): NextConfig {
   if (building) required("NEXT_PUBLIC_KEYWAY_APP_ID");
   const apiOrigin = building ? new URL(required("API_ORIGIN")).origin : "";
 
+  // Browser tests build a separate copy with a pretend wallet. Vercel never sets this.
+  const simulated = process.env.WALLET_MODE === "simulated";
+  if (simulated && process.env.VERCEL) throw new Error("The simulated wallet can't be deployed.");
+
   return {
+    ...(simulated && { distDir: ".next-simulated" }),
     poweredByHeader: false,
     transpilePackages: ["@frictionless/contracts"],
-    turbopack: { root: fileURLToPath(new URL("../..", import.meta.url)) },
+    turbopack: {
+      root: fileURLToPath(new URL("../..", import.meta.url)),
+      resolveAlias: { "wallet-entry": simulated ? "./test/wallet.simulated.tsx" : "./components/wallet.tsx" },
+    },
     async rewrites() {
       return [{ source: "/api/:path*", destination: `${apiOrigin}/:path*` }];
     },

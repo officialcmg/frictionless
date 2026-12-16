@@ -13,6 +13,7 @@
     "@fastify/cookie": "11.1.6",
     "@frictionless/contracts": "0.0.0",
     "@frictionless/db": "0.0.0",
+    "@scure/base": "2.5.1",
     "fastify": "5.12.10",
     "sharp": "0.35.6",
     "zod": "4.6.7"

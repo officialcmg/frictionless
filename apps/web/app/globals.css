@@ -12,8 +12,10 @@ a.brand:hover, a.movement:hover { text-decoration: none; }
 :focus-visible { outline: 3px solid var(--b); outline-offset: 2px; }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .page { min-height: 100vh; }
-.account { display: flex; align-items: center; gap: 12px; }
+.accountBar { display: flex; align-items: center; gap: 12px; }
 .status { font-size: 14px; }
+.hero a { display: inline-flex; align-items: center; justify-content: center; gap: 9px; font-size: 1.58cqw; font-weight: 610; }
+.landing .actions > .plain { min-height: 0; }
 .danger { color: #b9212a; }
 input.field, textarea.field, select.field { width: 100%; font-size: 16px; color: inherit; }
 textarea.field { display: block; min-height: 98px; resize: vertical; line-height: 1.5; }
@@ -37,20 +39,32 @@ select.btn { appearance: auto; }
 .pin { display: grid; place-items: center; pointer-events: none; font-weight: 600; }
 a.pin { pointer-events: auto; }
 .prewrap { white-space: pre-wrap; overflow-wrap: anywhere; }
-.hero { height: auto; min-height: 36cqw; padding: 4cqw 0; }
-.hero p { margin-top: 1.85cqw; }
-.hero .btn, .hero .ghost { font-size: 1.58cqw; font-weight: 610; }
 .msummary.three > div { width: 33.3%; }
 .msummary .amt { white-space: nowrap; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @container (max-width: 850px) {
+  .hero a { font-size: 4.2cqw; }
   .brand { gap: 5px; }
-  .hero { padding: 36px 5cqw; }
-  .hero .btn, .hero .ghost { font-size: 4.2cqw; }
-  .top { gap: 10px; }
 }
 @container (max-width: 700px) {
   .msummary.three { flex-direction: column; align-items: stretch; gap: 14px; }
   .msummary.three > div { width: 100%; padding: 0; border: 0; }
   .msummary.three > div + div { border-top: 1px solid var(--line); padding-top: 14px; }
 }
+dialog.modal { border: 0; margin: auto; color: inherit; max-height: calc(100dvh - 32px); overflow: auto; }
+dialog.modal::backdrop { background: #10182d5e; backdrop-filter: blur(6px); }
+/* The design's header breaks the logo and pushes buttons off the top on very narrow phones. Keep it on one line instead. */
+.brand { white-space: nowrap; }
+@container (max-width: 385px) {
+  .landing .top .actions { flex-wrap: nowrap; gap: 10px; }
+  .landing .top .btn svg { display: none; }
+  .sampleTop { gap: 8px; }
+  .sampleTop .brand { font-size: 20px; }
+  .sampleTop .brand svg { width: 24px; height: 24px; }
+  .sampleTop .badge { padding: 5px 6px; }
+  .sampleTop .btn { padding: 0 10px; }
+}
+a.jump:hover, a.userbtn:hover { text-decoration: none; }
+a.jump { width: 100%; }
+.avatar svg { width: 18px; height: 18px; }
+input.field { min-height: 50px; padding-block: 0; }

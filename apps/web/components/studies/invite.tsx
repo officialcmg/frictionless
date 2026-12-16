@@ -42,7 +42,6 @@ export function Invite({ id }: { id: string }) {
         <><Back href="/studies">My studies</Back><Title sub="Only a published, open study can be shared.">This study isn’t open.</Title><Go href={`/studies/${id}`}>View study</Go></>
       ) : (
         <>
-          <Back href={`/studies/${id}`}>{draft.name}</Back>
           {submitted === 0 && <div className="signal">Study published</div>}
           <Title sub={draft.access === "public" ? "Public · Listed in Explore tests." : "Unlisted · Anyone with this link can join. It won’t appear in Explore tests."}>Invite your first testers.</Title>
           <div className="card stack pad">

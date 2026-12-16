@@ -6,7 +6,9 @@ import { useEffect, useState } from "react";
 import type { Attempt as Data, Pin } from "@frictionless/contracts";
 import { api, ApiError } from "../api.ts";
 import { Capture, PinPicker } from "../capture.tsx";
-import { ckb, ErrorText, FocusShell, Go, Loader, Notice, rewardLabel, Row, Shell, Steps, Symbol, TestnetNote, TextField, useAction, useData } from "../ui.tsx";
+import { ReceiveReward } from "../payments.tsx";
+import { useSession } from "../session.tsx";
+import { Back, ckb, ErrorText, FocusShell, Go, Loader, Notice, rewardLabel, Row, Shell, Steps, Symbol, TestnetNote, TextField, Title, useAction, useData } from "../ui.tsx";
 
 type Notes = { prediction: string; outcome: "finished" | "stopped" | null; explanation: string; pin: Pin | null; pinDescription: string; reply: string };
 const blank: Notes = { prediction: "", outcome: null, explanation: "", pin: null, pinDescription: "", reply: "" };
@@ -123,17 +125,26 @@ function Describe({ attempt, form: { notes, change, clear }, reload }: StepProps
 
 function Submitted({ attempt, form: { notes, change, clear }, reload }: StepProps) {
   const { busy, error, run } = useAction();
+  const { user } = useSession();
   const question = attempt.clarification;
+  if (attempt.rewardId && user?.payments) return (
+    <Shell section="payments" width="mini moneyPage">
+      <Back href="/earnings">Earnings</Back>
+      <Title sub={`${attempt.product} · Test reward`}>{attempt.studyName}</Title>
+      <div className="card stack pad"><ReceiveReward rewardId={attempt.rewardId} changed={reload} /></div>
+      <TestnetNote />
+    </Shell>
+  );
   if (!question) return (
     <Shell section="explore" width="mini">
-      <Notice label={attempt.rewardState === "in_review" ? "Awaiting review" : rewardLabel[attempt.rewardState!]} title={attempt.rewardState === "received" ? "Reward received." : attempt.rewardState === "owed" ? "Your attempt was accepted." : "Feedback sent."} icon={Clock3}
+      <Notice label={attempt.rewardState === "in_review" ? "Awaiting review" : rewardLabel[attempt.rewardState!]} title={attempt.rewardState === "received" ? "Reward received." : attempt.rewardId ? "Your attempt was accepted." : "Feedback sent."} icon={Clock3}
         text={attempt.rewardState === "in_review" ? "The researcher will review your feedback. You can track your reward in Earnings." : `${ckb(attempt.reward)} test CKB. You can track it in Earnings.`}>
         <Go href="/earnings">View earnings</Go>
       </Notice>
     </Shell>
   );
   return (
-    <Shell section="earnings">
+    <Shell section="payments">
       <div className="prompt"><h1>The researcher has a question.</h1><p>Your original answers stay as you sent them. Your reward is still reserved.</p></div>
       <div className="two">
         <PinPicker imageId={attempt.imageId} pin={notes.pin} onChange={(pin) => change({ pin })} />

@@ -96,6 +96,8 @@ export const findingRequest = z.strictObject({
   attemptIds: z.array(z.uuid()).min(1, "Choose at least one attempt that shows this.").max(100),
 });
 
+export const nameRequest = z.strictObject({ name: text(32, "Write a name, or cancel.") });
+
 // Amounts below are shannons, as decimal strings.
 export type StudySummary = {
   id: string; name: string; product: string; status: "draft" | "open" | "closed";
@@ -114,14 +116,15 @@ export type Invitation = {
   state: "open" | "full" | "closed"; isOwner: boolean; attempt: { id: string; status: AttemptStatus } | null;
 };
 export type AttemptStatus = "held" | "working" | "submitted" | "expired";
-export type RewardState = "in_review" | "needs_reply" | "owed" | "received";
+export type RewardState = "in_review" | "needs_reply" | "owed" | "ready" | "sending" | "received";
 export type Attempt = {
   id: string; status: AttemptStatus; studyName: string; product: string; task: string; targetUrl: string | null;
-  imageId: string; reward: string; prediction: string | null; rewardState: RewardState | null;
+  imageId: string; reward: string; prediction: string | null; rewardState: RewardState | null; rewardId: string | null;
   clarification: { id: string; reason: "pin" | "explanation" | "other"; note: string } | null;
 };
+/** Shown to researchers: the tester's own display name, or null to show their number. */
 export type Response = {
-  id: string; number: number; outcome: "finished" | "stopped"; pinDescription: string; submittedAt: string; rewardState: RewardState;
+  id: string; number: number; name: string | null; outcome: "finished" | "stopped"; pinDescription: string; submittedAt: string; rewardState: RewardState; rewardId: string | null;
 };
 export type ResponseDetail = Response & {
   imageId: string; prediction: string; explanation: string; pin: Pin | null; reward: string;
@@ -129,10 +132,14 @@ export type ResponseDetail = Response & {
 };
 export type Finding = {
   id: string; title: string; suggestion: string;
-  attempts: { id: string; number: number; pin: Pin | null; prediction: string }[];
+  attempts: { id: string; number: number; name: string | null; pin: Pin | null; prediction: string }[];
 };
 export type Report = { submitted: number; finished: number; stopped: number; imageId: string; findings: Finding[] };
 export type Earnings = {
   inReview: string; owed: string; received: string;
   rewards: { attemptId: string; studyName: string; product: string; amount: string; state: RewardState }[];
+};
+export type Spending = {
+  paid: string; needsApproval: string;
+  studies: { id: string; name: string; paidCount: number; awaiting: number; paid: string }[];
 };

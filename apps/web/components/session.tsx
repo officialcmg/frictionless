@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import type { Me } from "@frictionless/contracts";
 import { api, messageOf } from "./api.ts";
-import type { WalletProps, WalletStep } from "./wallet.tsx";
+import type { PaymentWallet, WalletProps, WalletStep } from "./wallet-types.ts";
 
 type Session = {
   /** undefined while we're still checking. */
@@ -12,7 +12,13 @@ type Session = {
   message: string;
   signIn: () => void;
   signOut: () => void;
+  /** Opens the person's own wallet for a payment step. Rejects if it can't open or they cancel. */
+  connect: () => Promise<PaymentWallet>;
+  cancelConnect: () => void;
+  setName: (name: string) => void;
 };
+
+const NOT_LOADED = "The wallet didn't load. Check your connection and try again.";
 
 const Context = createContext<Session | null>(null);
 
@@ -35,19 +41,36 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // The wallet SDK is about 16 MB and needs a browser, so it loads only when someone signs in or out.
-  const run = useCallback(async (kind: WalletStep["kind"]) => {
+  const load = useCallback(async () => {
+    const { default: Loaded } = await import("wallet-entry");
+    setWallet(() => Loaded);
+  }, []);
+
+  const run = useCallback(async (kind: "sign-in" | "sign-out") => {
     setMessage("");
     setOpening(true);
     try {
-      const { default: Loaded } = await import("./wallet.tsx");
-      setWallet(() => Loaded);
+      await load();
       setStep({ kind, attempt: ++attempts.current });
     } catch {
-      setMessage("The wallet didn't load. Check your connection and try again.");
+      setMessage(NOT_LOADED);
     } finally {
       setOpening(false);
     }
-  }, []);
+  }, [load]);
+
+  const waiting = useRef<((error: Error) => void) | null>(null);
+  const cancelConnect = useCallback(() => { waiting.current?.(new Error("Cancelled. Nothing was sent.")); waiting.current = null; }, []);
+  const identity = user?.identity;
+  const connect = useCallback(async () => {
+    if (!identity) throw new Error("Sign in to continue.");
+    cancelConnect();
+    await load().catch(() => { throw new Error(NOT_LOADED); });
+    return new Promise<PaymentWallet>((resolve, reject) => {
+      waiting.current = reject;
+      setStep({ kind: "connect", attempt: ++attempts.current, identity, done: (wallet) => { waiting.current = null; resolve(wallet); }, fail: reject });
+    });
+  }, [identity, load, cancelConnect]);
 
   const signIn = useCallback(() => void run("sign-in"), [run]);
 
@@ -67,7 +90,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const onSignedIn = useCallback((me: Me) => { setUser(me.user); setMessage(""); }, []);
 
   return (
-    <Context value={{ user, opening, message, signIn, signOut }}>
+    <Context value={{ setName: (name) => setUser((old) => (old ? { ...old, name } : old)), user, opening, message, signIn, signOut, connect, cancelConnect }}>
       {children}
       {Wallet && step && <Wallet step={step} onSignedIn={onSignedIn} onProblem={setMessage} />}
     </Context>

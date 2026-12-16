@@ -234,3 +234,24 @@ test("asking for a missing detail keeps the original answer and can't follow acc
   await owner.send("POST", `/studies/${s.id}/responses/${id}/accept`);
   assert.equal((await ask()).body.error.code, "accepted");
 });
+
+test("researchers see a name only if the tester chose one", async () => {
+  const owner = await user();
+  const s = await published(owner);
+  const { tester, id } = await attempted(s.invite);
+  const seen = async () => (await owner.send("GET", `/studies/${s.id}/responses/${id}`)).body.name;
+  assert.equal(await seen(), null);
+  assert.equal((await tester.send("PUT", "/me/name", { name: "   " })).status, 400);
+  assert.equal((await tester.send("PUT", "/me/name", { name: "x".repeat(33) })).status, 400);
+  assert.equal((await tester.send("PUT", "/me/name", { name: "  Maya " })).status, 200);
+  assert.equal(await seen(), "Maya");
+  assert.equal((await tester.send("GET", "/me")).body.user.name, "Maya");
+});
+
+test("study spending counts only confirmed payments as paid", async () => {
+  const owner = await user();
+  const s = await published(owner);
+  await attempted(s.invite);
+  const spending = (await owner.send("GET", "/me/spending")).body;
+  assert.deepEqual([spending.paid, spending.needsApproval, spending.studies[0].awaiting], ["0", (300n * CKB).toString(), 1]);
+});

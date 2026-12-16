@@ -47,12 +47,12 @@ function Intro({ study, path, reload }: { study: Data; path: string; reload: () 
         <Row label="For a documented attempt">{ckb(study.reward)} test CKB</Row>
         {study.followUpReward && <Row label="Optional follow-up, if asked">{ckb(study.followUpReward)} test CKB</Row>}
         <TestnetNote />
-        <p><b>Payments are still being tested.</b> Your reward is recorded as owed once the researcher accepts your attempt, but it can’t be paid out yet.</p>
+        {!user?.payments && <p><b>Payments are still being tested.</b> Your reward is recorded as owed once the researcher accepts your attempt, but it can’t be paid out yet.</p>}
         <Line />
         <h3>Before you start</h3>
         {study.experience && <p>This study is for people who are: {study.experience}</p>}
         <p>You can stop at any point. Tell us what you expected and what happened. The reward is the same either way.</p>
-        <p>Only your responses and chosen pin are shared with the researcher. They see you as a number, not by email. No background recording. Never share a code or private key.</p>
+        <p>Only your responses and chosen pin are shared with the researcher. They see your display name if you’ve set one, otherwise a number. Never your email. No background recording. Never share a code or private key.</p>
         <p>{study.targetHost ? <>You’ll open <b>{study.targetHost}</b> in a new tab.</> : "You’ll work from a screenshot. Nothing else opens."}</p>
         {study.isOwner ? <p><b>This is what testers see.</b> You can’t take part in your own study.</p> : (
           <>

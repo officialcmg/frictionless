@@ -8,8 +8,8 @@ export default function Home() {
       <section className="landing">
         <header className="top">
           <Brand />
-          <nav aria-label="Main"><Link href="/explore">For testers</Link></nav>
-          <AccountButton />
+          <nav aria-label="Main"><a href="#solution">How it works</a><Link href="/explore">For testers</Link></nav>
+          <div className="actions"><AccountButton plain /><Link className="btn ink" href="/studies">Run a test<ArrowUpRight aria-hidden="true" /></Link></div>
         </header>
         <main>
           <section className="hero">
@@ -21,6 +21,7 @@ export default function Home() {
                 <Link className="ghost" href="/explore">Earn by testing</Link>
               </div>
             </div>
+            <div className="portrait" role="img" aria-label="A tester pauses to think. Maya, on a first attempt, asks: “Wait, is that a fee?”" />
           </section>
           <section className="chapter problem">
             <div>
@@ -37,22 +38,22 @@ export default function Home() {
                   <b>{count}</b>
                 </div>
               ))}
-              <div className="between drop"><b>3 people stopped here</b><em className="display">Why?</em></div>
+              <div className="between drop"><b>3 people stopped here</b><em>Why?</em></div>
             </div>
           </section>
-          <section className="chapter solution">
+          <section className="chapter solution" id="solution">
             <div>
               <div className="signal">02 &nbsp; / &nbsp; The solution</div>
               <h2>Hear it in <em>their words.</em></h2>
               <p>Give people one task. They tell you what they expect, pin the exact spot where they hesitate, and explain why. Pay for a useful attempt even when they stop.</p>
-              <Link className="btn" href="/studies">Run a test<ArrowUpRight /></Link>
+              <Link className="btn" href="/sample">See the sample report<ArrowUpRight aria-hidden="true" /></Link>
             </div>
             <div className="slip">
               <div className="between"><b>Payment setup</b><small>Example attempt</small></div>
               <div className="hr" />
               <div className="between"><span>Channel funding</span><b><span className="under">1,000 CKB</span></b></div>
               <div className="between"><span>Network fee</span><b>0.0001 CKB</b></div>
-              <div className="answer"><div><b>First attempt</b><div className="quote">“I thought I’d lose the whole 1,000 CKB.”</div></div></div>
+              <div className="answer"><span className="avatar av1" aria-hidden="true">MA</span><div><b>Maya · First attempt</b><div className="quote">“I thought I’d lose the whole 1,000 CKB.”</div></div></div>
               <div className="fix"><b>What to change</b><p>Show how much stays spendable next to the actual fee.</p></div>
             </div>
           </section>

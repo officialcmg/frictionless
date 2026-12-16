@@ -1,0 +1,47 @@
+// A pretend payment network for browser tests. No CKB, no KeyWay, no outside connections.
+import { randomBytes } from "node:crypto";
+import { createServer } from "node:http";
+import { bech32m } from "@scure/base";
+
+const invoices = new Map();
+const find = (key) => [...invoices.values()].find((i) => i.invoice === key || i.paymentHash === key);
+const fee = 3_000_000;
+// How the next payment behaves: ok, lost (goes through but the reply never arrives), stuck, fails, noroute, dear (fee too high)
+let mode = "ok";
+
+const routes = {
+  "/mode": (body) => { mode = body.mode; return {}; },
+  "/sends": ({ paymentHash }) => ({ count: find(paymentHash)?.sends ?? 0 }),
+  "/request": ({ amount }) => {
+    if (mode === "noroom") throw new Error("Your account isn't ready to receive this reward yet. It's still owed to you. Adding money to your wallet won't fix this.");
+    const item = { amount, invoice: bech32m.encode(`fibt${amount}`, bech32m.toWords(randomBytes(180)), false), paymentHash: `0x${randomBytes(32).toString("hex")}`, sent: "unknown", received: "waiting", sends: 0 };
+    invoices.set(item.paymentHash, item);
+    return { invoice: item.invoice, paymentHash: item.paymentHash, expiresAt: new Date(Date.now() + 86_000_000).toISOString() };
+  },
+  "/read": ({ invoice }) => { const i = find(invoice); return { amount: mode === "mismatch" ? "1" : i.amount, paymentHash: i.paymentHash, testnetCkb: true }; },
+  "/quote": ({ invoice, maxFee }) => {
+    if (mode === "noroute") throw new Error("No payment route was found.");
+    return { asset: "ckb", amount: find(invoice).amount, fee: String(mode === "dear" ? Number(maxFee) + 1 : fee), payee: "02" + "ab".repeat(30) + "90a4" };
+  },
+  "/pay": ({ invoice }) => {
+    const i = find(invoice);
+    i.sends += 1;
+    if (mode === "stuck") { i.sent = "pending"; throw new Error("The connection timed out."); }
+    if (mode === "fails") { i.sent = "failed"; throw new Error("The payment failed."); }
+    i.sent = "succeeded"; i.received = "paid";
+    if (mode === "lost") throw new Error("The connection timed out.");
+    return {};
+  },
+  "/sent": ({ paymentHash }) => ({ status: find(paymentHash).sent }),
+  "/received": ({ paymentHash }) => ({ status: find(paymentHash).received }),
+  "/cancel": ({ paymentHash }) => { const i = find(paymentHash); if (i.received === "waiting") i.received = "closed"; return { closed: i.received === "closed" }; },
+};
+
+createServer((request, response) => {
+  const send = (status, body) => response.writeHead(status, { "access-control-allow-origin": "*", "content-type": "application/json" }).end(JSON.stringify(body));
+  if (request.method === "GET") return send(200, { ok: true });
+  let data = "";
+  request.on("data", (chunk) => { data += chunk; }).on("end", () => {
+    try { send(200, routes[new URL(request.url, "http://x").pathname](JSON.parse(data))); } catch (error) { send(400, { error: error.message }); }
+  });
+}).listen(4200, "localhost");

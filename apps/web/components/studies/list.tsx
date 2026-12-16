@@ -8,7 +8,7 @@ import type { StudySummary } from "@frictionless/contracts";
 import { api } from "../api.ts";
 import { ErrorText, Loader, Notice, Shell, Symbol, Title, useAction, useData } from "../ui.tsx";
 
-const filters = [["all", "All studies"], ["open", "Active"], ["closed", "Closed"], ["draft", "Drafts"]] as const;
+const filters = [["all", "All studies"], ["open", "Active"], ["closed", "Completed"], ["draft", "Drafts"]] as const;
 
 export function NewStudy({ children, className = "btn primary" }: { children: string; className?: string }) {
   const router = useRouter();
@@ -33,7 +33,7 @@ export function StudyList() {
         if (!all.length) return (
           <div className="mini" style={{ margin: "0 auto", width: "100%" }}>
             <Notice label="Welcome" title="What should we try?" text="We recommend starting with one screen and one task." icon={Scan}>
-              <NewStudy>Create your first study</NewStudy>
+              <NewStudy>Create your first study</NewStudy><Link className="btn" href="/sample">See an example</Link>
             </Notice>
           </div>
         );
@@ -64,7 +64,7 @@ export function StudyList() {
                       <Symbol icon={s.status === "draft" ? FilePenLine : MousePointer2} />
                       <div className="grow stack tight">
                         <h3>{s.name || "Untitled study"}</h3>
-                        <p>{s.status === "draft" ? "Draft · Not published yet" : `${s.status === "open" ? "Active" : "Closed"} · ${s.submitted} of ${s.slots} attempts${s.awaitingReview ? ` · ${s.awaitingReview} awaiting review` : ""}`}</p>
+                        <p>{s.status === "draft" ? "Draft · Not published yet" : `${s.status === "open" ? "Active" : "Completed"} · ${s.submitted} of ${s.slots} attempts${s.awaitingReview ? ` · ${s.awaitingReview} awaiting review` : ""}`}</p>
                       </div>
                       <Link className="link" href={s.status === "draft" ? `/studies/${s.id}/edit` : `/studies/${s.id}`}>{s.status === "draft" ? "Continue" : "View study"}<ArrowUpRight /></Link>
                     </div>

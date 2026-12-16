@@ -29,7 +29,9 @@ export type VerifyRequest = {
   signature: { signature: string; identity: string; signType: string };
 };
 
-export type Me = { user: { id: string } | null };
+/** `identity` is the person's own wallet key, so the page can tell if a different wallet is open. */
+export type Me = { user: { id: string; identity: string; name: string | null; payments: boolean } | null };
 
 export type ErrorResponse = { error: { code: string; message: string } };
 export * from "./study.ts";
+export * from "./payment.ts";

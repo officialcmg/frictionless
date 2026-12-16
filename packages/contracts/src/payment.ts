@@ -1,0 +1,26 @@
+import { z } from "zod";
+
+/** The most a payment may cost in fees: 0.1% of the reward, Fiber's default rate for one forwarding node. */
+export const maxFee = (shannons: bigint): bigint => (shannons + 999n) / 1000n;
+
+const hash = z.string().regex(/^0x[0-9a-f]{64}$/);
+const amount = z.string().regex(/^\d{1,18}$/);
+
+export const invoiceRequest = z.strictObject({ invoice: z.string().min(20).max(4096), paymentHash: hash, expiresAt: z.iso.datetime() });
+export const sendRequest = z.strictObject({ paymentHash: hash, fee: amount });
+export const reportRequest = z.strictObject({ paymentHash: hash, status: z.enum(["succeeded", "failed"]) });
+
+/**
+ * needs_invoice: the tester has to get ready first, or their request ran out.
+ * ready: the researcher can pay.
+ * sending: money may have left. Nothing can be paid again until this is settled or proven impossible.
+ * sent: the researcher's wallet says it went through. The tester hasn't confirmed yet.
+ * received: the tester's wallet confirmed it.
+ */
+export type PaymentState = "needs_invoice" | "ready" | "sending" | "sent" | "received";
+
+/** Amounts are shannons, as decimal strings. */
+export type Payment = {
+  rewardId: string; role: "payer" | "recipient"; state: PaymentState; amount: string; maxFee: string;
+  studyName: string; participant: number; name: string | null; invoice: string | null; paymentHash: string | null;
+};

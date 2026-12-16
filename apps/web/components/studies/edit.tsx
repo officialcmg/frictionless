@@ -99,7 +99,7 @@ function Editor({ study, step }: { study: Study; step: number }) {
 
   return (
     <FocusShell title="Create a study" exit={
-      <div className="account">
+      <div className="accountBar">
         <small role="status">{{ saved: "Saved", saving: "Saving…", failed: "Not saved" }[status]}</small>
         <button className="btn ghost" onClick={leave}>Save &amp; exit<X aria-hidden="true" /></button>
       </div>}>

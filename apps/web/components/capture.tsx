@@ -7,7 +7,7 @@ import type { Pin } from "@frictionless/contracts";
 const at = (pin: Pin) => ({ left: `${pin.x * 100}%`, top: `${pin.y * 100}%` });
 
 /** A study's screenshot, with the places people pinned. */
-export function Capture({ imageId, pins = [] }: { imageId: string; pins?: { pin: Pin; label: number; href?: string }[] }) {
+export function Capture({ imageId, pins = [] }: { imageId: string; pins?: { pin: Pin; label: number; name?: string; href?: string }[] }) {
   return (
     <div className="stage">
       <span className="badge">Reference screen</span>
@@ -15,8 +15,8 @@ export function Capture({ imageId, pins = [] }: { imageId: string; pins?: { pin:
         {/* Private images need the session cookie, so they skip the public image optimizer. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={`/api/images/${imageId}`} alt="The screen this study asks about" />
-        {pins.map(({ pin, label, href }) => href
-          ? <Link key={label} className="pin" style={at(pin)} href={href} aria-label={`Participant ${label}`}>{label}</Link>
+        {pins.map(({ pin, label, name, href }) => href
+          ? <Link key={label} className="pin" style={at(pin)} href={href} aria-label={name ?? `Participant ${label}`}>{label}</Link>
           : <span key={label} className="pin" style={at(pin)} aria-hidden="true">{label}</span>)}
       </div>
     </div>

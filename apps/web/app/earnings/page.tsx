@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Earnings } from "../../components/testing/earnings.tsx";
+import { Earnings } from "../../components/money/hub.tsx";
 
 export const metadata: Metadata = { title: "Earnings" };
 

@@ -17,7 +17,7 @@ let app: FastifyInstance;
 before(async () => {
   db = await testDatabase();
   await migrate(db.pool);
-  app = buildApp({ webOrigin: origin, keywayAppId: "app_test", secureCookies: true, linkSecret: "x".repeat(32) }, db.pool);
+  app = buildApp({ webOrigin: origin, keywayAppId: "app_test", secureCookies: true, linkSecret: "x".repeat(32), payments: "on" }, db.pool);
 });
 after(async () => { await app.close(); await db.drop(); });
 

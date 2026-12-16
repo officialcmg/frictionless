@@ -1,8 +1,8 @@
 import type { FastifyInstance } from "fastify";
-import { clarifyReplyRequest, predictionRequest, submitRequest, type Attempt, type Earnings } from "@frictionless/contracts";
+import { clarifyReplyRequest, predictionRequest, submitRequest, type Attempt, type Earnings, type Spending } from "@frictionless/contracts";
 import { savePrediction, submitAttempt, type Pool, type StepResult } from "@frictionless/db";
 import { HttpError, ids, notFound, parse, type RequireUser } from "./http.ts";
-import { rewardState } from "./rewards.ts";
+import { rewardId, rewardState } from "./rewards.ts";
 
 function check(result: StepResult): { saved: true } {
   if (result.ok) return { saved: true };
@@ -20,7 +20,7 @@ export function registerAttempts(app: FastifyInstance, pool: Pool, requireUser: 
     const { id } = ids(request, "id");
     const { rows: [row] } = await pool.query(
       `select a.id, a.status, v.name, v.product, v.task, v.target_url, v.image_id, v.reward::text as reward, a.prediction,
-         case when a.status = 'submitted' then ${rewardState} end as reward_state,
+         case when a.status = 'submitted' then ${rewardState} end as reward_state, ${rewardId} as reward_id,
          (select jsonb_build_object('id', c.id, 'reason', c.reason, 'note', c.note) from clarifications c
            where c.attempt_id = a.id and c.replied_at is null) as clarification
        from attempts a join study_versions v on v.id = a.version_id where a.id = $1 and a.tester_id = $2`,
@@ -31,7 +31,7 @@ export function registerAttempts(app: FastifyInstance, pool: Pool, requireUser: 
       id: row.id, status: row.status, studyName: row.name, product: row.product, task: row.task, imageId: row.image_id, reward: row.reward,
       // The product opens only after the first impression is saved.
       targetUrl: row.prediction === null ? null : row.target_url,
-      prediction: row.prediction, rewardState: row.reward_state, clarification: row.clarification,
+      prediction: row.prediction, rewardState: row.reward_state, rewardId: row.reward_id, clarification: row.clarification,
     };
   });
 
@@ -69,6 +69,21 @@ export function registerAttempts(app: FastifyInstance, pool: Pool, requireUser: 
       [await requireUser(request)],
     );
     const total = (...states: string[]) => rows.filter((r) => states.includes(r.state)).reduce((sum, r) => sum + BigInt(r.amount), 0n).toString();
-    return { inReview: total("in_review", "needs_reply"), owed: total("owed"), received: total("received"), rewards: rows };
+    return { inReview: total("in_review", "needs_reply"), owed: total("owed", "ready", "sending"), received: total("received"), rewards: rows };
+  });
+
+  app.get("/me/spending", async (request): Promise<Spending> => {
+    const { rows } = await pool.query(
+      `select s.id, v.name, v.reward::text as reward, count(*) filter (where ${rewardState} = 'received')::int as "paidCount",
+         count(*) filter (where ${rewardState} <> 'received')::int as awaiting
+       from studies s join study_versions v on v.id = s.current_version_id join attempts a on a.version_id = v.id and a.status = 'submitted'
+       where s.owner_id = $1 group by s.id, v.id order by max(a.submitted_at) desc`,
+      [await requireUser(request)],
+    );
+    const sum = (key: "paidCount" | "awaiting") => rows.reduce((total, row) => total + BigInt(row.reward) * BigInt(row[key]), 0n).toString();
+    return {
+      paid: sum("paidCount"), needsApproval: sum("awaiting"),
+      studies: rows.map((r) => ({ id: r.id, name: r.name, paidCount: r.paidCount, awaiting: r.awaiting, paid: (BigInt(r.reward) * BigInt(r.paidCount)).toString() })),
+    };
   });
 }

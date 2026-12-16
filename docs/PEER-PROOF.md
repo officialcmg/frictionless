@@ -60,24 +60,7 @@ The existing hosted session restored. The SDK asked “Sign this message?” for
 
 - At 01:03:26 EAT the peer reported zero open and pending channels. Its failed-opening record for the reverse direction was `Closed / FUNDING_ABORTED`, with no funding outpoint. The peer explicitly reported that external funding submission timed out in `SigningCommitment`. No manual closure occurred.
 
-The attempt exhausted its approval. Do not retry, top up, close or infer readiness from provisional balances. No payment, invoice or change to CKB Keyway occurred.
-
-The pinned [managed RPC client](https://github.com/officialcmg/ckb-keyway/blob/e204678eb8385a8099d48e77c2043301f97d8c09/src/server/managed-node.ts#L236-L247) sets a 15-second request timeout. The installed Fiber SDK reports an aborted fetch as `Request timeout`. This fits the observed error, but does not establish what delayed the unsigned transaction. The [Fiber external funding timeout](https://github.com/nervosnetwork/fiber/blob/v0.10.1/crates/fiber-lib/src/fiber/config.rs#L94-L97) defaults to five minutes. A client timeout alone does not establish the channel's terminal state.
-
-## Local timeout reproduction
-
-17 Dec 2026 · Disposable FNN 0.10.1 nodes used loopback connections, synthetic 225 and 10,000 CKB cells and the actual Fiber SDK 0.2.8. The opener requested 100 CKB. The chain fixture served simulated funding inputs and read-only metadata. No signed funding submission, broadcast or live channel request occurred. The earlier empty-wallet test proved only acceptance. These runs also exercised the return of the unsigned transaction.
-
-| Conditions | SDK deadline | Observed response |
-| --- | ---: | --- |
-| Cached reads, private or public, peer proposing 100 or 600 CKB | 15 s | All four returned unsigned in 121–124 ms |
-| Private, 600 CKB, seven peer-side reads delayed 1.4 s each and input lookup delayed 6 s | 15 s | Request timeout at 15.005 s, peer reached SigningCommitment |
-| Same peer delays | 60 s | Two-input unsigned transaction for 700 CKB at 15.959 s |
-| One 16 s input lookup | 60 s | Fiber retried the slow lookup internally. No unsigned result within the observation window |
-
-Fiber [waits for the peer commitment](https://github.com/nervosnetwork/fiber/blob/v0.10.1/crates/fiber-lib/src/fiber/channel.rs#L1419-L1496) before [returning the negotiated transaction](https://github.com/nervosnetwork/fiber/blob/v0.10.1/crates/fiber-lib/src/fiber/network.rs#L2519-L2536). The managed host allows up to 120 seconds but observes caller cancellation. The 15-second client deadline explains the reproduced failure. A later read-only sample of eight public RPC calls from Railway took 4.012 seconds. It cannot identify the slow call in the original live attempt.
-
-Proposed change for the CKB Keyway owner only: give `open_channel_with_external_funding` a 60-second RPC deadline, retain 15 seconds for other calls, preserve authentication and error handling, and reconcile any timeout before another opening. No CKB Keyway changes were made.
+The attempt exhausted its approval. Do not retry, top up, close or infer readiness from provisional balances. No payment or invoice was made.
 
 ## Reproduce the connection check
 

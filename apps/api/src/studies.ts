@@ -7,7 +7,7 @@ import {
 } from "@frictionless/contracts";
 import { claimSlot, transaction, type Db, type Pool } from "@frictionless/db";
 import { HttpError, ids, isId, notFound, parse, type RequireUser } from "./http.ts";
-import { rewardState, toPin } from "./rewards.ts";
+import { rewardId, rewardState, toPin } from "./rewards.ts";
 
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const MAX_STUDIES = 50;
@@ -245,11 +245,11 @@ export function registerStudies(app: FastifyInstance, pool: Pool, requireUser: R
     }[result.reason]);
   });
 
-  // Participants are numbered by when they submitted. Researchers never see an account, address or email.
-  const responses = `select a.*, row_number() over (order by a.submitted_at, a.id)::int as number, ${rewardState} as reward_state
+  // Researchers see a display name if the tester chose one, otherwise a number. Never an account, address or email.
+  const responses = `select a.*, (select u.display_name from users u where u.id = a.tester_id) as name, row_number() over (order by a.submitted_at, a.id)::int as number, ${rewardState} as reward_state, ${rewardId} as reward_id
     from attempts a where a.version_id = $1 and a.status = 'submitted'`;
   const toResponse = (row: any): Response => ({
-    id: row.id, number: row.number, outcome: row.outcome, pinDescription: row.pin_description, submittedAt: row.submitted_at, rewardState: row.reward_state,
+    id: row.id, number: row.number, name: row.name, outcome: row.outcome, pinDescription: row.pin_description, submittedAt: row.submitted_at, rewardState: row.reward_state, rewardId: row.reward_id,
   });
 
   app.get("/studies/:id/responses", async (request): Promise<Response[]> => {
@@ -323,7 +323,7 @@ export function registerStudies(app: FastifyInstance, pool: Pool, requireUser: R
       findings: findings.map((f): Finding => ({
         id: f.id, title: f.title, suggestion: f.suggestion,
         attempts: attempts.filter((a) => f.attempt_ids.includes(a.id)).sort((a, b) => a.number - b.number)
-          .map((a) => ({ id: a.id, number: a.number, pin: toPin(a.pin_x, a.pin_y), prediction: a.prediction })),
+          .map((a) => ({ id: a.id, number: a.number, name: a.name, pin: toPin(a.pin_x, a.pin_y), prediction: a.prediction })),
       })),
     };
   });

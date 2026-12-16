@@ -90,3 +90,11 @@ test("the wallet loads only on sign-in, and its dialog works by keyboard and tou
   await button.click();
   await expect(email).toBeVisible();
 });
+
+test("the sample report fits every screen", async ({ page }) => {
+  await page.goto("/sample");
+  for (const width of [1440, 1024, 390, 360]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), String(width)).toBeLessThanOrEqual(0);
+  }
+});

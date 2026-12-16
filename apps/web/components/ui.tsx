@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, LoaderCircle, LogIn, TriangleAlert, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowRight, LoaderCircle, LogIn, TriangleAlert, UserRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { SHANNONS_PER_CKB, type RewardState } from "@frictionless/contracts";
@@ -16,7 +16,7 @@ export function ckb(shannons: string): string {
 
 export const deviceName = { desktop: "Desktop", mobile: "Phone", any: "Any device" } as const;
 export const rewardLabel: Record<RewardState, string> = {
-  in_review: "In review", needs_reply: "Needs your reply", owed: "Accepted · Waiting for payment", received: "Received",
+  in_review: "In review", needs_reply: "Needs your reply", owed: "Accepted · Get ready to be paid", ready: "Accepted · Waiting for payment", sending: "Payment on its way", received: "Received",
 };
 
 export function Brand() {
@@ -31,22 +31,39 @@ export function Brand() {
   );
 }
 
-export function AccountButton() {
+export function AccountButton({ plain = false }: { plain?: boolean }) {
   const { user, opening, message, signIn, signOut } = useSession();
   return (
-    <div className="account">
-      <span role="status" className="status danger">{message}</span>
+    <div className="accountBar">
+      <span role="status" className={message ? "status danger" : "sr"}>{message}</span>
       {user
-        ? <button className="btn" onClick={signOut}>Sign out</button>
-        : <button className="btn" onClick={signIn} disabled={user === undefined || opening}>{opening ? "Opening…" : "Sign in"}</button>}
+        ? <button className={plain ? "plain" : "btn"} onClick={signOut}>Sign out</button>
+        : <button className={plain ? "plain" : "btn"} onClick={signIn} disabled={user === undefined || opening}>{opening ? "Opening…" : "Sign in"}</button>}
     </div>
   );
 }
 
-const sections = [["studies", "/studies", "My studies"], ["explore", "/explore", "Explore tests"], ["earnings", "/earnings", "Earnings"]] as const;
+const sections = [["studies", "/studies", "My studies"], ["explore", "/explore", "Explore tests"], ["payments", "/payments", "Payments"]] as const;
 export type Section = (typeof sections)[number][0];
 
-export function Shell({ section, width = "", children }: { section?: Section; width?: "" | "slim" | "mini"; children: ReactNode }) {
+export const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((part) => [...part][0]).join("").toUpperCase();
+/** A tester as researchers see them. */
+export const personName = (person: { name: string | null; number: number }) => person.name ?? `Participant ${person.number}`;
+export const Avatar = ({ person }: { person: { name: string | null; number: number } }) =>
+  <span className={`avatar av${(person.number - 1) % 3}`} aria-hidden="true">{person.name ? initials(person.name) : person.number}</span>;
+
+function HeaderAccount({ selected }: { selected: boolean }) {
+  const { user, message } = useSession();
+  if (!user) return <AccountButton />;
+  return (
+    <>
+      <span role="status" className={message ? "status danger" : "sr"}>{message}</span>
+      <Link className={`userbtn ${selected ? "selected" : ""}`} href="/account" aria-label="Account"><span className="avatar">{user.name ? initials(user.name) : <UserRound aria-hidden="true" />}</span></Link>
+    </>
+  );
+}
+
+export function Shell({ section, width = "", children }: { section?: Section | "account"; width?: "" | "slim" | "mini" | "slim hub" | "mini moneyPage" | "mini account"; children: ReactNode }) {
   return (
     <div className="page">
       <header className="top">
@@ -57,8 +74,8 @@ export function Shell({ section, width = "", children }: { section?: Section; wi
           ))}
         </nav>
         <div className="grow" />
-        <span className="badge cool desktop">Testnet</span>
-        <AccountButton />
+        <span className="badge cool">Testnet</span>
+        <HeaderAccount selected={section === "account"} />
       </header>
       <main className={`main stack gap ${width}`}>{children}</main>
     </div>
