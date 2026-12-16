@@ -1,0 +1,28 @@
+{
+  "name": "frictionless",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "packageManager": "npm@11.3.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "npm run build -w @frictionless/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "node scripts/with-postgres.mjs npm run test --workspaces --if-present",
+    "e2e": "node scripts/with-postgres.mjs playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.0",
+    "@types/node": "24.19.5",
+    "@types/pg": "8.23.1",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "typescript": "7.0.2"
+  }
+}

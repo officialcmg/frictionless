@@ -1,0 +1,19 @@
+{
+  "name": "@frictionless/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@ckb-ccc/core": "1.16.1",
+    "@fastify/cookie": "11.1.6",
+    "@frictionless/contracts": "0.0.0",
+    "@frictionless/db": "0.0.0",
+    "fastify": "5.12.10",
+    "zod": "4.6.7"
+  }
+}

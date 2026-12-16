@@ -1,0 +1,13 @@
+{
+  "name": "@frictionless/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@frictionless/db": "0.0.0"
+  }
+}

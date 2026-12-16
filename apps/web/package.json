@@ -1,0 +1,18 @@
+{
+  "name": "@frictionless/web",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --port 5173",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ckb-keyway/react": "0.2.21",
+    "@frictionless/contracts": "0.0.0",
+    "next": "16.5.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  }
+}

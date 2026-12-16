@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>Frictionless · Fiber proof</title>
+  <style>
+    body {
+      margin: 0;
+      background: #f9f9f6;
+      color: #17191e;
+      font: 16px/1.5 system-ui;
+    }
+    #root {
+      max-width: 760px;
+      margin: 5vh auto;
+      padding: 0 22px 80px;
+    }
+    #root h1 {
+      font-size: clamp(36px, 6vw, 56px);
+      letter-spacing: -0.06em;
+      line-height: 1.06;
+      margin: 22px 0;
+    }
+    #root h2 {
+      letter-spacing: -0.035em;
+      margin: 0;
+      font-size: 22px;
+    }
+    #root section {
+      background: white;
+      border: 1px solid #dededa;
+      border-radius: 16px;
+      padding: 22px;
+      margin-top: 18px;
+      display: grid;
+      gap: 14px;
+      overflow-wrap: anywhere;
+    }
+    #root input,
+    #root select,
+    #root textarea,
+    #root button {
+      font: inherit;
+      border: 1px solid #cbd0d9;
+      border-radius: 9px;
+      padding: 11px;
+      box-sizing: border-box;
+      max-width: 100%;
+    }
+    #root input,
+    #root textarea {
+      width: 100%;
+      font: 14px/1.6 monospace;
+    }
+    #root button {
+      background: #2041ec;
+      color: white;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    #root button:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+    #root button.alt {
+      color: #18234a;
+      background: #edf0ff;
+    }
+    #root p {
+      margin: 0;
+      color: #555e72;
+    }
+    #root small {
+      color: #133de0;
+      letter-spacing: 0.07em;
+      font-weight: 650;
+    }
+    #root output {
+      display: block;
+      position: sticky;
+      top: 8px;
+      padding: 12px 15px;
+      background: #e8eeff;
+      border-radius: 10px;
+      z-index: 1;
+      overflow-wrap: anywhere;
+    }
+    #root label {
+      display: grid;
+      gap: 6px;
+      font-weight: 550;
+    }
+    #root div.line {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+  </style>
+  <div id="root">Loading the local testnet client…</div>
+  <script type="module" src="/live.js"></script>
+</html>

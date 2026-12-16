@@ -1,0 +1,56 @@
+# Deployment
+
+A push to `main` deploys everything that changed. Vercel and Railway are each connected directly to the GitHub repository and watch `main`. Run the tests before pushing, because nothing else runs them. Testnet only.
+
+| Part | Host | Deploys when these change |
+|---|---|---|
+| `apps/web` | Vercel | `apps/web`, `packages/contracts` (Vercel skips unaffected builds) |
+| `apps/api` | Railway `api` | `apps/api/**`, `packages/**`, `package-lock.json` |
+| `apps/worker` | Railway `worker` | `apps/worker/**`, `packages/db/**`, `package-lock.json` |
+| `infra/peer` | Railway `fiber-peer` | Not connected to GitHub. See the rule below. |
+
+**The peer is different.** It holds live channel state, so an app push must never restart it. If it is ever connected to GitHub, its watch path must be `/infra/peer/**`, with one replica and no overlap between deployments.
+
+## Connected projects
+
+| Host | Project | Address |
+|---|---|---|
+| Vercel | `chrismgs-projects/frictionless` | https://frictionless-seven.vercel.app |
+| Railway | `Frictionless`, environment `production` | https://api-production-bbac87a0.up.railway.app (`api`) |
+
+## Railway settings
+
+Railway's `railway.json` files are deprecated and stop working on 1 January 2027, so these are set on each service. Both services use the repository root, because they share `packages/`.
+
+| Setting | `api` | `worker` |
+|---|---|---|
+| Branch | `main` | `main` |
+| Build command | `node --version` | `node --version` |
+| Pre-deploy command | `node packages/db/src/migrate-cli.ts` | none |
+| Start command | `node apps/api/src/main.ts` | `node apps/worker/src/main.ts` |
+| Health check | `/health` | none |
+| Public domain | yes | no |
+
+Node runs the TypeScript directly, so there is nothing to compile. The build command only stops Railway from running the root `build` script, which builds the web app.
+
+Variables:
+
+- Both: `DATABASE_URL=${{Postgres.DATABASE_URL}}` and `RAILPACK_NODE_VERSION=24`
+- `api`: `WEB_ORIGIN` (the exact Vercel production address), `KEYWAY_APP_ID` and `PORT=8080`, which the public domain points to
+
+## Vercel settings
+
+Root Directory is `apps/web`. [vercel.json](../apps/web/vercel.json) limits deployments to `main`, because sign-in only works on the registered address. Set `API_ORIGIN` (the `api` public address) and `NEXT_PUBLIC_KEYWAY_APP_ID` for Production. Both are read during the build, so redeploy after changing them.
+
+The production address must also be an allowed origin in the [KeyWay dashboard](https://ckbkeyway.dev/dashboard).
+
+## Order for a release that changes both sides
+
+Vercel and Railway deploy separately and may finish in either order. Add an API change first and keep the old behavior until the web app stops using it. Migrations run before the new API starts, so the old API must still work with the new schema.
+
+## Check a deployment
+
+1. `https://<web>/api/health` returns `{"ok":true}`, which proves web → API → database.
+2. The response has `cache-control: private, no-store` and is never an `x-vercel-cache: HIT`.
+3. After signing in, the cookie is `__Host-fl_session` with `Secure` and `HttpOnly`. After signing out, `/api/me` returns `{"user":null}`.
+4. A POST sent straight to the Railway address without the web app's `Origin` returns 403.
