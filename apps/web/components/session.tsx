@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import type { Me } from "@frictionless/contracts";
 import { api, messageOf } from "./api.ts";
-import type { PaymentWallet, WalletProps, WalletStep } from "./wallet-types.ts";
+import type { FundsWallet, WalletProps, WalletStep } from "./wallet-types.ts";
 
 type Session = {
   /** undefined while we're still checking. */
@@ -13,7 +13,7 @@ type Session = {
   signIn: () => void;
   signOut: () => void;
   /** Opens the person's own wallet for a payment step. Rejects if it can't open or they cancel. */
-  connect: () => Promise<PaymentWallet>;
+  connect: () => Promise<FundsWallet>;
   cancelConnect: () => void;
   setName: (name: string) => void;
 };
@@ -66,7 +66,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!identity) throw new Error("Sign in to continue.");
     cancelConnect();
     await load().catch(() => { throw new Error(NOT_LOADED); });
-    return new Promise<PaymentWallet>((resolve, reject) => {
+    return new Promise<FundsWallet>((resolve, reject) => {
       waiting.current = reject;
       setStep({ kind: "connect", attempt: ++attempts.current, identity, done: (wallet) => { waiting.current = null; resolve(wallet); }, fail: reject });
     });

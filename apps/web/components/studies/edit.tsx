@@ -4,9 +4,10 @@ import { ArrowRight, MousePointer2, Upload, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { budget, draftProblems, type DraftProblems, type Study, type StudyDraft } from "@frictionless/contracts";
+import { budget, draftProblems, SHANNONS_PER_CKB, type DraftProblems, type Study, type StudyDraft } from "@frictionless/contracts";
 import { api, messageOf } from "../api.ts";
-import { deviceName, ErrorText, FocusShell, Line, Loader, Row, Shell, Steps, Symbol, TestnetNote, TextField, useAction, useData } from "../ui.tsx";
+import { useSession } from "../session.tsx";
+import { ckb, deviceName, ErrorText, FocusShell, Line, Loader, Row, Shell, Steps, Symbol, TestnetNote, TextField, useAction, useData } from "../ui.tsx";
 
 const whole = (n: number) => n.toLocaleString("en-US");
 const stepFields: (keyof StudyDraft)[][] = [["name", "product", "targetUrl", "task", "learningGoal", "imageId"], ["access", "slots", "device", "experience", "minutes", "reward", "followUpReward", "followUpLimit"]];
@@ -101,7 +102,7 @@ function Editor({ study, step }: { study: Study; step: number }) {
     <FocusShell title="Create a study" exit={
       <div className="accountBar">
         <small role="status">{{ saved: "Saved", saving: "Saving…", failed: "Not saved" }[status]}</small>
-        <button className="btn ghost" onClick={leave}>Save &amp; exit<X aria-hidden="true" /></button>
+        <button className="btn ghost flushRight" onClick={leave}>Save &amp; exit<X aria-hidden="true" /></button>
       </div>}>
       <main className="main slim">
         <Steps step={step} title={heading} text={text} />
@@ -115,7 +116,7 @@ function Editor({ study, step }: { study: Study; step: number }) {
             {step < 3 && tried >= step && blocked && <span className="error" role="alert">Check the highlighted answers before you continue.</span>}
             <ErrorText>{error || problem}</ErrorText>
             <div className="between">
-              <Link className="btn ghost" href={step === 1 ? "/studies" : base + (step - 1)}>Back</Link>
+              <Link className="btn ghost flushLeft" href={step === 1 ? "/studies" : base + (step - 1)}>Back</Link>
               <button className="btn primary" onClick={next} disabled={busy || (step === 3 && blocked)}>{busy ? "Saving…" : action}<ArrowRight aria-hidden="true" /></button>
             </div>
           </div>
@@ -219,8 +220,12 @@ function Audience({ draft, change, problems }: Part) {
 }
 
 function BudgetCard({ draft }: { draft: StudyDraft }) {
+  const { user, connect, cancelConnect } = useSession();
+  const { busy, error, run } = useAction();
+  const [balance, setBalance] = useState<bigint | null>(null);
   const { attempts, followUps, fees, total } = budget(draft);
   const problems = draftProblems(draft);
+  const short = balance === null ? 0n : BigInt(total) * SHANNONS_PER_CKB - balance;
   const issue = problems.slots ?? problems.reward ?? problems.followUpLimit ?? problems.followUpReward;
   return (
     <aside className="card pad stack budget" aria-live="polite">
@@ -230,6 +235,12 @@ function BudgetCard({ draft }: { draft: StudyDraft }) {
       <Row label="Routing fee cap">{whole(fees)} CKB</Row>
       <Line />
       <Row label="Maximum spend">{whole(total)} CKB</Row>
+      {user?.payments && (balance === null
+        ? <button className="btn" disabled={busy} onClick={() => run(async () => setBalance((await (await connect()).balances()).canSend))}>{busy ? "Opening your wallet…" : "Check my payment balance"}</button>
+        : <Row label="Available before launch">{ckb(balance.toString())} CKB</Row>)}
+      {busy && <button className="btn ghost" onClick={cancelConnect}>Cancel</button>}
+      <ErrorText>{error}</ErrorText>
+      {!issue && balance !== null && (short > 0n ? <><b className="problemText">Short by {ckb(short.toString())} CKB</b><Link className="link" href="/payments">View payment balances</Link></> : <span className="badge ok" style={{ alignSelf: "flex-start" }}>Budget covered</span>)}
       {issue ? <b className="problemText">{issue}</b> : <small>This is a limit, not a charge. You approve every payment, and its real fee, separately.</small>}
       <TestnetNote />
     </aside>

@@ -1,12 +1,14 @@
 "use client";
 
-import { ArrowLeft, ArrowUpRight, Check, Clock3, Share2, Users } from "lucide-react";
+import { ArrowUpRight, Check, Clock3, Share2, Users } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import type { Finding, Report, Response, ResponseDetail, Study } from "@frictionless/contracts";
 import { api } from "../api.ts";
 import { Capture } from "../capture.tsx";
-import { PayReward } from "../payments.tsx";
+import { Modal, PayReward } from "../payments.tsx";
+import { CopyLink } from "./invite.tsx";
 import { useSession } from "../session.tsx";
 import { Avatar, Back, ckb, deviceName, ErrorText, Go, Line, Loader, Notice, personName, Row, Shell, TestnetNote, TextField, Title, useAction, useData } from "../ui.tsx";
 
@@ -17,6 +19,7 @@ function Frame({ id, tab, children }: { id: string; tab: (typeof tabs)[number][0
   const study = useData<Study>(`/studies/${id}`);
   const { busy, error, run } = useAction();
   const [closing, setClosing] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const confirmClose = (s: Study) => (
             <div className="card stack pad">
               <b>Close this study?</b>
@@ -31,30 +34,94 @@ function Frame({ id, tab, children }: { id: string; tab: (typeof tabs)[number][0
   const waiting = study.data?.submitted === 0 && study.data.status !== "draft";
   return (
     <Shell section="studies" width={waiting ? "mini" : ""}>
-      {tab === "report" && !waiting && <Back href="/studies">My studies</Back>}
+      <Back href="/studies">My studies</Back>
       <Loader state={study}>{(s) => s.status === "draft" ? <Go href={`/studies/${id}/edit`}>Finish this draft</Go> : s.submitted === 0 ? (
         <>
             <Notice label={`0 of ${s.draft.slots} attempts`} title="Waiting for testers" icon={Users}
               text={s.status === "open" ? "Your study is open. Review each response here as it arrives." : "This study closed before anyone took part."}>
-              {s.status === "open" && s.invitePath && <><Link className="btn primary" href={`/studies/${id}/invite`}>Invite testers</Link><Link className="btn" href={s.invitePath}>Preview test</Link><button className="btn ghost" onClick={() => setClosing(true)}>Close study</button></>}
-              <Link className="link" href="/studies">Back to my studies</Link>
+              {s.status === "open" && s.invitePath && <><Link className="btn primary" href={`/studies/${id}/invite`}>Invite testers</Link><Link className="btn" href={s.invitePath}>Preview test</Link></>}
             </Notice>
-                    {closing && s.status === "open" && confirmClose(s)}
+                    {s.status === "open" && (closing ? confirmClose(s) : <div className="underCard"><button className="btn ghost" onClick={() => setClosing(true)}>Close study</button></div>)}
         </>
       ) : (
         <>
           <div className="between wrap">
             <Title sub={`${s.draft.product} · ${s.submitted} of ${s.draft.slots} attempts · ${deviceName[s.draft.device]}${s.status === "closed" ? " · Closed" : ""}`}>{s.draft.name}</Title>
-            {s.status === "open" && <div className="actions">
-              <Link className="btn" href={`/studies/${id}/invite`}>Invite testers<Share2 aria-hidden="true" /></Link>
-              <button className="btn ghost" onClick={() => setClosing(true)}>Close study</button>
-            </div>}
+            <div className="actions">
+              {s.status === "open" && <><button className="btn ghost" onClick={() => setClosing(true)}>Close study</button><Link className="btn" href={`/studies/${id}/invite`}>Invite testers</Link></>}
+              <button className="btn" onClick={() => setSharing(true)}>Share report<Share2 aria-hidden="true" /></button>
+            </div>
           </div>
           {closing && s.status === "open" && confirmClose(s)}
           <nav className="tabs" aria-label="Study">
             {tabs.map(([key, path, label]) => <Link key={key} href={`/studies/${id}${path}`} className={key === tab ? "active" : ""} aria-current={key === tab ? "page" : undefined}>{label}</Link>)}
           </nav>
+          {sharing && <ShareReport study={s} reload={study.reload} close={() => setSharing(false)} />}
           {children(s)}
+        </>
+      )}</Loader>
+    </Shell>
+  );
+}
+
+function ShareReport({ study, reload, close }: { study: Study; reload: () => Promise<void>; close: () => void }) {
+  const { busy, error, run } = useAction();
+  const path = `/studies/${study.id}/share`;
+  return (
+    <Modal label="Share findings" close={close}>
+      <div className="between"><h2>Share findings</h2><button className="link" onClick={close}>Close</button></div>
+      <p>Anyone with the link can see counts, your findings and your suggested fixes. Names, quotes, screenshots and payment details stay private.</p>
+      {study.reportPath ? (
+        <>
+          <CopyLink label="Report link" path={study.reportPath} />
+          <Link className="btn" href={study.reportPath} target="_blank">Preview public report<ArrowUpRight aria-hidden="true" /></Link>
+          <button className="btn ghost" disabled={busy} onClick={() => run(async () => { await api(path, {}, "DELETE"); await reload(); })}>Turn off link</button>
+        </>
+      ) : <button className="btn primary" disabled={busy} onClick={() => run(async () => { await api(path, {}); await reload(); })}>Create a link</button>}
+      <ErrorText>{error}</ErrorText>
+    </Modal>
+  );
+}
+
+function FollowUpPanel({ response: r, path, reload }: { response: ResponseDetail; path: string; reload: () => Promise<void> }) {
+  const { busy, error, run } = useAction();
+  const f = r.followUp;
+  if (!f) return r.rewardState === "received" && r.followUpsLeft > 0 ? <Link className="btn" href={`${path}/ask`}>Ask a paid follow-up<ArrowUpRight aria-hidden="true" /></Link> : null;
+  return (
+    <>
+      <Line />
+      <small>Your follow-up · {ckb(f.reward)} test CKB</small><h3 className="prewrap">{f.question}</h3>
+      {f.state === "asked" && <span className="badge"><Clock3 aria-hidden="true" />Waiting for their reply</span>}
+      {f.state === "declined" && <p>They chose not to answer. Nothing is owed for this question.</p>}
+      {f.reply && <><small>Their reply</small><div className="quote prewrap">“{f.reply}”</div></>}
+      {f.rewardId ? <PayReward rewardId={f.rewardId} changed={reload} /> : f.reply && (
+        <button className="btn primary" disabled={busy} onClick={() => run(async () => { await api(`${path}/follow-up/accept`, {}); await reload(); })}>Accept reply · {ckb(f.reward)} test CKB</button>
+      )}
+      <ErrorText>{error}</ErrorText>
+    </>
+  );
+}
+
+export function AskFollowUp({ id, attemptId }: { id: string; attemptId: string }) {
+  const path = `/studies/${id}/responses/${attemptId}`;
+  const response = useData<ResponseDetail>(path);
+  const router = useRouter();
+  const [question, setQuestion] = useState("");
+  const { busy, error, run } = useAction();
+  return (
+    <Shell section="studies" width="mini">
+      <Loader state={response}>{(r) => (
+        <>
+          <Title sub="This is a separate, optional paid question.">Ask {personName(r)} one more thing.</Title>
+          <div className="card stack pad">
+            <div className="row"><Avatar person={r} /><b>{personName(r)}</b></div>
+            <TextField label="Question" value={question} onChange={setQuestion} rows={3} maxLength={1000} />
+            <Row label="Extra reward">{ckb(r.followUpReward)} test CKB</Row>
+            <TestnetNote />
+            <button className="btn primary" disabled={busy} onClick={() => run(async () => { await api(`${path}/follow-up`, { question }); router.push(path); })}>Send question</button>
+            <Link className="btn ghost" href={path}>Cancel</Link>
+            <ErrorText>{error}</ErrorText>
+          </div>
         </>
       )}</Loader>
     </Shell>
@@ -69,7 +136,7 @@ function ReportBody({ id }: { id: string }) {
   const [editing, setEditing] = useState<string | "new" | null>(null);
   return (
     <Loader state={report}>{(r) => (
-      <div className="two">
+      <div className="two sticky">
         <Capture imageId={r.imageId} pins={[...new Map(r.findings.flatMap((f) => f.attempts).map((a) => [a.id, a])).values()]
           .flatMap((a) => (a.pin ? [{ pin: a.pin, label: a.number, name: personName(a), href: `/studies/${id}/responses/${a.id}` }] : []))} />
         <div className="stack">
@@ -107,6 +174,7 @@ function FindingCard({ id, finding: f, index, total, edit }: { id: string; findi
         {f.attempts.map((a) => <Link key={a.id} className="link" href={`/studies/${id}/responses/${a.id}`}>{personName(a)}<ArrowUpRight aria-hidden="true" /></Link>)}
       </div>
       <button className="btn" onClick={edit}>Edit finding</button>
+      <Link className="btn" href={`/studies/${id}/retest?finding=${f.id}`}>Compare retest</Link>
     </section>
   );
 }
@@ -173,13 +241,13 @@ function PayoutBody({ id, reward }: { id: string; reward: number }) {
       const sum = (...states: Response["rewardState"][]) => `${(all.filter((r) => states.includes(r.rewardState)).length * reward).toLocaleString("en-US")} test CKB`;
       return (
         <>
-          <div className="card stack pad">
+          <div className="card stack pad narrow">
             <Row label="Paid">{sum("received")}</Row>
             <Row label="Accepted, not paid yet">{sum("owed", "ready", "sending")}</Row>
             <Row label="Awaiting review">{sum("in_review", "needs_reply")}</Row>
             {!user?.payments && <p>Paying from Frictionless isn’t switched on yet. Accepted rewards stay on this list until they’re paid.</p>}
           </div>
-          <div className="card">
+          <div className="card narrow">
             {all.map((r) => (
               <div className="entry" key={r.id}>
                 <Avatar person={r} />
@@ -206,7 +274,7 @@ export function ReviewAttempt({ id, attemptId }: { id: string; attemptId: string
   const path = `/studies/${id}/responses/${attemptId}`;
   return (
     <Shell section="studies">
-      <Link className="link" style={{ alignSelf: "flex-start" }} href={`/studies/${id}/responses`}><ArrowLeft aria-hidden="true" />All responses</Link>
+      <Back href={`/studies/${id}/responses`}>All responses</Back>
       <Loader state={response}>{(r) => {
         const latestPin = r.clarifications.findLast((c) => c.pin)?.pin ?? r.pin;
         return (
@@ -254,6 +322,7 @@ export function ReviewAttempt({ id, attemptId }: { id: string; attemptId: string
                   {r.rewardState === "in_review" && <button className="btn ghost" onClick={() => setAsking(true)}>Request clarification</button>}
                 </>
               )}
+              <FollowUpPanel response={r} path={path} reload={response.reload} />
               <ErrorText>{error}</ErrorText>
               <TestnetNote />
             </div>

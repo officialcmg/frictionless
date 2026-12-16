@@ -33,7 +33,7 @@ async function owed() {
   const { rewardId } = (await payer.send("GET", `/studies/${id}/responses/${attemptId}`)).body;
   const path = `/rewards/${rewardId}`;
   const state = async (who: Person) => (await who.send("GET", path)).body.state;
-  return { payer, tester, path, state };
+  return { payer, tester, path, state, attempt: `/attempts/${attemptId}`, review: `/studies/${id}/responses/${attemptId}`, study: `/studies/${id}` };
 }
 
 test("a reward goes from request to approved to received, in that order", async () => {
@@ -153,4 +153,62 @@ test("reads the amount only from an intact testnet invoice", () => {
   assert.equal(testnetInvoiceAmount(invoice("fibt1")), 1n);
   assert.equal(testnetInvoiceAmount(invoice("fibt0123")), undefined);
   assert.equal(testnetInvoiceAmount("fibt1"), undefined);
+});
+
+async function paid() {
+  const o = await owed(), r = request();
+  await o.tester.send("POST", `${o.path}/invoice`, r);
+  await o.payer.send("POST", `${o.path}/send`, { paymentHash: r.paymentHash, fee: "1" });
+  await o.tester.send("POST", `${o.path}/report`, { paymentHash: r.paymentHash, status: "succeeded" });
+  return o;
+}
+
+test("a follow-up is a separate, optional reward that starts only after the first is received", async () => {
+  const waiting = await owed();
+  const ask = (o: { payer: Person; review: string }) => o.payer.send("POST", `${o.review}/follow-up`, { question: "Which words made it sound like a fee?" });
+  assert.equal((await ask(waiting)).body.error.code, "not_paid");
+
+  const o = await paid();
+  assert.equal((await o.tester.send("POST", `${o.review}/follow-up`, { question: "x" })).status, 404);
+  assert.deepEqual((await Promise.all([ask(o), ask(o), ask(o)])).filter((x) => x.status === 200).length, 1);
+  assert.equal((await o.tester.send("GET", "/me/earnings")).body.questions[0].amount, "10000000000");
+  assert.equal((await o.payer.send("POST", `${o.review}/follow-up/accept`)).body.error.code, "no_reply");
+  assert.equal((await o.payer.send("POST", `${o.attempt}/follow-up`, { reply: "x" })).status, 409, "only the tester can answer");
+  assert.equal((await o.tester.send("POST", `${o.attempt}/follow-up`, { reply: "Channel funding." })).status, 200);
+  assert.equal((await o.tester.send("POST", `${o.attempt}/follow-up`, { reply: "Again" })).status, 409);
+  await Promise.all([1, 2, 3].map(() => o.payer.send("POST", `${o.review}/follow-up/accept`)));
+  const { followUp, rewardState } = (await o.payer.send("GET", o.review)).body;
+  assert.deepEqual([followUp.state, followUp.rewardState, rewardState], ["replied", "owed", "received"]);
+  const path = `/rewards/${followUp.rewardId}`, r = request({ invoice: invoice("fibt10000000000") });
+  assert.equal((await o.tester.send("POST", `${path}/invoice`, r)).status, 200);
+  assert.equal((await o.payer.send("GET", path)).body.amount, "10000000000");
+  const earnings = (await o.tester.send("GET", "/me/earnings")).body;
+  assert.deepEqual([earnings.received, earnings.owed, earnings.rewards.length], [REWARD.toString(), "10000000000", 2]);
+});
+
+test("saying no to a follow-up leaves the first reward alone", async () => {
+  const o = await paid();
+  await o.payer.send("POST", `${o.review}/follow-up`, { question: "One more?" });
+  assert.equal((await o.tester.send("POST", `${o.attempt}/follow-up`, { decline: true })).status, 200);
+  assert.equal((await o.payer.send("POST", `${o.review}/follow-up/accept`)).body.error.code, "no_reply");
+  assert.equal((await o.tester.send("GET", "/me/earnings")).body.received, REWARD.toString());
+});
+
+test("a shared report shows totals only, and stops when turned off", async () => {
+  const o = await paid();
+  await o.tester.send("PUT", "/me/name", { name: "Secret Maya" });
+  const { id } = (await o.payer.send("GET", o.study)).body;
+  await o.payer.send("POST", `${o.study}/findings`, { title: "stopped at funding", suggestion: "Show the fee", attemptIds: [o.attempt.split("/")[2]] });
+  assert.equal((await o.tester.send("POST", `${o.study}/share`)).status, 404);
+  const { reportPath } = (await o.payer.send("POST", `${o.study}/share`)).body;
+  assert.equal((await o.payer.send("POST", `${o.study}/share`)).body.reportPath, reportPath);
+  const open = () => t.app.inject({ method: "GET", url: reportPath });
+  const report = (await open()).json();
+  assert.deepEqual(Object.keys(report).sort(), ["findings", "finished", "product", "stopped", "studyName", "submitted"]);
+  assert.deepEqual(report.findings, [{ title: "stopped at funding", suggestion: "Show the fee", count: 1 }]);
+  assert(![id, "Secret", o.tester.id, REWARD.toString()].some((x) => JSON.stringify(report).includes(x)));
+  assert.equal((await t.app.inject({ method: "GET", url: `/r/${id}` })).statusCode, 404);
+  await o.payer.send("DELETE", `${o.study}/share`);
+  assert.equal((await open()).statusCode, 404);
+  assert.notEqual((await o.payer.send("POST", `${o.study}/share`)).body.reportPath, reportPath);
 });

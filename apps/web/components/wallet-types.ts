@@ -20,8 +20,20 @@ export type PaymentWallet = {
   cancel: (paymentHash: string) => Promise<boolean>;
 };
 
+export type Channel = { id: string; status: "opening" | "ready" | "closing"; canSend: bigint; canReceive: bigint };
+
+/** Moving CKB in and out. KeyWay shows its own confirmation, with the real fee, before anything is signed. */
+export type FundsWallet = PaymentWallet & {
+  address: () => Promise<string>;
+  channels: () => Promise<Channel[]>;
+  /** Moves wallet CKB into a new payment channel. `reserveMissing` means it opened, but its safety reserve didn't arrive. */
+  openChannel: (amount: bigint) => Promise<{ reserveMissing: boolean }>;
+  closeChannel: (id: string) => Promise<void>;
+  withdraw: (to: string, amount: bigint) => Promise<{ transaction: string }>;
+};
+
 export type WalletStep =
   | { kind: "sign-in" | "sign-out"; attempt: number }
-  | { kind: "connect"; attempt: number; identity: string; done: (wallet: PaymentWallet) => void; fail: (error: Error) => void };
+  | { kind: "connect"; attempt: number; identity: string; done: (wallet: FundsWallet) => void; fail: (error: Error) => void };
 
 export type WalletProps = { step: WalletStep; onSignedIn: (me: Me) => void; onProblem: (message: string) => void };

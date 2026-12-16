@@ -14,8 +14,7 @@ a.brand:hover, a.movement:hover { text-decoration: none; }
 .page { min-height: 100vh; }
 .accountBar { display: flex; align-items: center; gap: 12px; }
 .status { font-size: 14px; }
-.hero a { display: inline-flex; align-items: center; justify-content: center; gap: 9px; font-size: 1.58cqw; font-weight: 610; }
-.landing .actions > .plain { min-height: 0; }
+.hero a { display: inline-flex; align-items: center; justify-content: center; gap: 9px; font-size: max(15px, calc(1.58 * var(--u))); font-weight: 610; }
 .danger { color: #b9212a; }
 input.field, textarea.field, select.field { width: 100%; font-size: 16px; color: inherit; }
 textarea.field { display: block; min-height: 98px; resize: vertical; line-height: 1.5; }
@@ -43,7 +42,7 @@ a.pin { pointer-events: auto; }
 .msummary .amt { white-space: nowrap; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @container (max-width: 850px) {
-  .hero a { font-size: 4.2cqw; }
+  .hero a { font-size: 16px; }
   .brand { gap: 5px; }
 }
 @container (max-width: 700px) {
@@ -53,18 +52,76 @@ a.pin { pointer-events: auto; }
 }
 dialog.modal { border: 0; margin: auto; color: inherit; max-height: calc(100dvh - 32px); overflow: auto; }
 dialog.modal::backdrop { background: #10182d5e; backdrop-filter: blur(6px); }
-/* The design's header breaks the logo and pushes buttons off the top on very narrow phones. Keep it on one line instead. */
 .brand { white-space: nowrap; }
-@container (max-width: 385px) {
-  .landing .top .actions { flex-wrap: nowrap; gap: 10px; }
-  .landing .top .btn svg { display: none; }
-  .sampleTop { gap: 8px; }
-  .sampleTop .brand { font-size: 20px; }
-  .sampleTop .brand svg { width: 24px; height: 24px; }
-  .sampleTop .badge { padding: 5px 6px; }
-  .sampleTop .btn { padding: 0 10px; }
+.top > .grow { flex: 1; }
+.siteTop .plain { min-height: 44px; }
+@container (max-width: 850px) {
+  .siteTop { justify-content: flex-start; }
+  .page > header.siteTop:has(nav) { height: 64px; flex-wrap: nowrap; padding-top: 0; }
+  .page > header.siteTop nav { display: none; }
 }
+@container (max-width: 385px) {
+  .siteTop .btn svg { display: none; }
+  .siteTop, .siteTop .actions { gap: 8px; }
+}
+
 a.jump:hover, a.userbtn:hover { text-decoration: none; }
 a.jump { width: 100%; }
 .avatar svg { width: 18px; height: 18px; }
 input.field { min-height: 50px; padding-block: 0; }
+.qr { width: 190px; height: 190px; margin: 0 auto; border: 1px solid var(--line); border-radius: 12px; }
+/* Message cards are one fixed width on every page, with everything centered. */
+.card.center { width: 100%; max-width: 700px; margin-inline: auto; }
+.card.center .sub { margin-inline: auto; }
+
+/* Titles inside a page that already has one are a step smaller. */
+.card.center h2 { font-size: 40px; }
+.stack > .badge { align-self: flex-start; }
+.card.center > .badge { align-self: center; }
+.field + small, .copyLine + small:not(:empty) { display: block; margin-top: 6px; }
+.field.num { min-height: 50px; padding-block: 0; }
+select.field, select.btn {
+  appearance: none; padding-right: 40px;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23686971' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 14px center;
+}
+.focusTop { display: grid; grid-template-columns: 1fr auto 1fr; }
+.focusTop > :last-child { justify-self: end; }
+.focusTop > .brand { justify-self: start; }
+.flushLeft { margin-left: -19px; }
+.flushRight { margin-right: -19px; }
+.link, .pinHelp button { min-height: 44px; }
+p .link, .pinHelp { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 0 6px; }
+.form .stack > a.link { align-self: flex-start; min-height: 32px; }
+.hidden-amount { font-size: 18px; font-weight: 560; opacity: 0.8; min-height: 46px; display: flex; align-items: center; }
+.narrow { max-width: 700px; width: 100%; }
+.underCard { display: flex; justify-content: center; }
+@container (min-width: 1100px) {
+  .two.sticky > .stage { position: sticky; top: 24px; }
+}
+@container (max-width: 850px) {
+  .card.center h2 { font-size: 30px; }
+  .focusTop { grid-template-columns: 1fr auto; }
+  .flushLeft { margin-left: -14px; }
+  .flushRight { margin-right: -14px; }
+  .entry > .link { margin-left: 50px; }
+  /* Everything someone must fill in comes before the button that moves on. */
+  .form { display: flex; flex-direction: column; align-items: stretch; }
+  .form > .stack:first-child { display: contents; }
+  .form > .stack:first-child > .hr { display: none; }
+  .form > .stack:first-child > .error, .form > .stack:first-child > .danger { order: 3; }
+  .form > .stack:first-child > .between:last-child { order: 4; }
+}
+
+/* The sample report. The payment window is drawn here, not a picture of a real one. */
+.mock { display: grid; gap: 16px; width: min(100%, 395px); padding: 30px 26px; border-radius: 22px; background: #fff; box-shadow: 0 9px 30px #131b3d12; position: relative; }
+.mock h2 { text-align: center; font-size: 26px; }
+.mock .between { font-size: 14px; }
+.mock p { text-align: center; font-size: 13px; }
+.mock .choice span { display: grid; place-items: center; min-height: 44px; border: 1px solid #cdcecf; border-radius: 9px; font-weight: 600; }
+.mock .choice span + span { background: #131418; color: #fff; }
+.sampleBand { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 34px 38px; border-radius: 14px; background: #173bf0; color: #fff; }
+.sampleBand p { color: #e6eaff; margin-top: 8px; }
+.sampleBand .btn { background: #fff; color: #161616; flex: none; }
+.tally { display: grid; grid-template-columns: 1fr 1fr; }
+.tally > div + div { padding-left: 24px; border-left: 1px solid var(--line); }
+@container (max-width: 850px) { .sampleBand { flex-direction: column; align-items: flex-start; padding: 26px 22px; } }

@@ -2,7 +2,7 @@
 
 // Stands in for the KeyWay wallet in browser tests. Only a build made with WALLET_MODE=simulated can include it.
 import { useEffect } from "react";
-import type { PaymentWallet, WalletProps } from "../components/wallet-types.ts";
+import type { Channel, FundsWallet, WalletProps } from "../components/wallet-types.ts";
 
 const ledger = process.env.NEXT_PUBLIC_TEST_LEDGER!;
 const ask = async (path: string, body: object) => {
@@ -12,8 +12,21 @@ const ask = async (path: string, body: object) => {
   return data;
 };
 
-const wallet: PaymentWallet = {
-  balances: async () => ({ wallet: 150_000_000_000n, canSend: 80_300_000_000n, canReceive: 45_000_000_000n }),
+let channel: Channel | null = null;
+const testAddress = "ckt1qzda0cr08m85hc8jlnfp3zer7xulejywt49kt2rr0vthywaa50xwsqexampleonly";
+
+const wallet: FundsWallet = {
+  address: async () => testAddress,
+  channels: async () => (channel ? [channel] : []),
+  async openChannel(amount) {
+    if (amount > 150_000_000_000n) throw new Error("You don't have enough CKB in your wallet.");
+    channel = { id: "0x1", status: "opening", canSend: amount, canReceive: 0n };
+    setTimeout(() => { if (channel) channel = { ...channel, status: "ready" }; }, 1500);
+    return { reserveMissing: amount === 777_00000000n };
+  },
+  closeChannel: async () => { channel = null; },
+  async withdraw(to) { if (!to.startsWith("ckt1")) throw new Error("That isn't a testnet CKB address. It should start with ckt1."); return { transaction: "0x4c17" }; },
+  balances: async () => ({ wallet: 150_000_000_000n, canSend: 80_300_000_000n, canReceive: BigInt((await ask("/room", {})).room) }),
   request: (amount) => ask("/request", { amount: amount.toString() }),
   async read(invoice) { const r = await ask("/read", { invoice }); return { ...r, amount: BigInt(r.amount) }; },
   async pay(invoice, maxFee, approve) {

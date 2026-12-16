@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, Lock, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, Lock, Users, WifiOff } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -37,6 +37,38 @@ function Intro({ study, path, reload }: { study: Data; path: string; reload: () 
   const { busy, error, run } = useAction();
   const [isNew, setNew] = useState(false);
   const [agree, setAgree] = useState(false);
+  const { connect, cancelConnect } = useSession();
+  const [room, setRoom] = useState<bigint | null>(null);
+  const need = BigInt(study.reward) + BigInt(study.followUpReward ?? 0);
+  const claim = () => run(async () => {
+    try {
+      const { attemptId } = await api<{ attemptId: string }>(`${path}/claim`, { newToProduct: isNew, agree });
+      router.push(`/attempts/${attemptId}`);
+    } catch (problem) { await reload(); throw problem; }
+  });
+  const checkRoom = () => run(async () => setRoom((await (await connect()).balances()).canReceive));
+  if (room !== null && room < need) return (
+    <Notice label="Payment setup" title="We can’t deliver your reward yet." icon={WifiOff}
+      text={`This test needs room for ${ckb(need.toString())} test CKB${study.followUpReward ? ", including a possible follow-up" : ""}. You can currently receive ${ckb(room.toString())}. Your place hasn’t been used. Adding money to your wallet won’t fix this.`}>
+      <button className="btn primary" disabled={busy} onClick={checkRoom}>{busy ? "Checking…" : "Check again"}</button><Link className="btn" href="/explore">Explore tests</Link>
+    </Notice>
+  );
+  if (room !== null) return (
+    <>
+      <Title sub="We checked your account before you start.">Ready to receive rewards</Title>
+      <div className="card stack pad">
+        <Row label="Test reward">{ckb(study.reward)} test CKB</Row>
+        {study.followUpReward && <Row label="Optional follow-up">{ckb(study.followUpReward)} test CKB</Row>}
+        <Row label="Room to receive">{ckb(room.toString())} test CKB</Row>
+        <span className="badge ok" style={{ alignSelf: "flex-start" }}>Ready to receive</span>
+        <p>You don’t need to add funds to take this test. We’ll check again when the researcher pays you.</p>
+        <TestnetNote />
+        <button className="btn primary" disabled={busy} onClick={claim}>{busy ? "Holding your place…" : "Begin attempt"}<ArrowRight aria-hidden="true" /></button>
+        <Link className="btn ghost" href="/explore">Leave study</Link>
+        <ErrorText>{error}</ErrorText>
+      </div>
+    </>
+  );
   return (
     <>
       <div className="row wrap">
@@ -59,16 +91,12 @@ function Intro({ study, path, reload }: { study: Data; path: string; reload: () 
             <label className="check"><input type="checkbox" checked={isNew} onChange={(e) => setNew(e.target.checked)} /><span>I’m new to {study.product}.</span></label>
             <label className="check"><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} /><span>I agree to share my responses for this study.</span></label>
             {user
-              ? <button className="btn primary" disabled={!isNew || !agree || busy} onClick={() => run(async () => {
-                  try {
-                    const { attemptId } = await api<{ attemptId: string }>(`${path}/claim`, { newToProduct: isNew, agree });
-                    router.push(`/attempts/${attemptId}`);
-                  } catch (problem) { await reload(); throw problem; }
-                })}>{busy ? "Holding your place…" : "Start test"}<ArrowRight aria-hidden="true" /></button>
+              ? <button className="btn primary" disabled={!isNew || !agree || busy} onClick={user.payments ? checkRoom : claim}>{!busy ? "Start test" : user.payments ? "Checking your account…" : "Holding your place…"}<ArrowRight aria-hidden="true" /></button>
               : <button className="btn primary" disabled={opening} onClick={signIn}>{opening ? "Opening…" : "Sign in to start"}</button>}
             <small>We’ll hold your place for 10 minutes. You never need to add money to take part.</small>
           </>
         )}
+        {busy && user?.payments && <button className="btn ghost" onClick={cancelConnect}>Cancel</button>}
         <ErrorText>{error}</ErrorText>
       </div>
     </>

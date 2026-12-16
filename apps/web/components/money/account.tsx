@@ -17,7 +17,7 @@ export function Account() {
   return (
     <Shell section="account" width="mini account">
       <Title>Account</Title>
-      {user === undefined ? <Loading /> : !user ? <SignInNotice /> : (
+      {user === undefined ? <Loading /> : !user ? <SignInNotice inside /> : (
         <>
           <section className="card settings">
             <div className="setting"><span><UserRound aria-hidden="true" />Display name</span><b><button className="editv" onClick={() => setDraft(user.name ?? "")}>{user.name ?? "Add a name"}<Pencil aria-hidden="true" /></button></b></div>
@@ -27,7 +27,7 @@ export function Account() {
           <Link className="card jump" href="/payments">
             <span className="symbol"><Wallet aria-hidden="true" /></span><span><b>Payments</b><small>Balances, earnings and study spending</small></span><ChevronRight aria-hidden="true" />
           </Link>
-          <div className="signrow"><button className="btn signout" onClick={() => { signOut(); router.push("/"); }}>Sign out<LogOut aria-hidden="true" /></button></div>
+          <div className="signrow"><button className="btn" onClick={() => { signOut(); router.push("/"); }}>Sign out<LogOut aria-hidden="true" /></button></div>
         </>
       )}
       {draft !== null && (

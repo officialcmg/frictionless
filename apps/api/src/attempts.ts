@@ -1,8 +1,8 @@
 import type { FastifyInstance } from "fastify";
-import { clarifyReplyRequest, predictionRequest, submitRequest, type Attempt, type Earnings, type Spending } from "@frictionless/contracts";
+import { clarifyReplyRequest, followUpReplyRequest, predictionRequest, submitRequest, type Attempt, type Earnings, type Spending } from "@frictionless/contracts";
 import { savePrediction, submitAttempt, type Pool, type StepResult } from "@frictionless/db";
 import { HttpError, ids, notFound, parse, type RequireUser } from "./http.ts";
-import { rewardId, rewardState } from "./rewards.ts";
+import { findFollowUp, followUpState, rewardId, rewardState } from "./rewards.ts";
 
 function check(result: StepResult): { saved: true } {
   if (result.ok) return { saved: true };
@@ -31,7 +31,7 @@ export function registerAttempts(app: FastifyInstance, pool: Pool, requireUser: 
       id: row.id, status: row.status, studyName: row.name, product: row.product, task: row.task, imageId: row.image_id, reward: row.reward,
       // The product opens only after the first impression is saved.
       targetUrl: row.prediction === null ? null : row.target_url,
-      prediction: row.prediction, rewardState: row.reward_state, rewardId: row.reward_id, clarification: row.clarification,
+      prediction: row.prediction, rewardState: row.reward_state, rewardId: row.reward_id, clarification: row.clarification, followUp: await findFollowUp(pool, id),
     };
   });
 
@@ -61,15 +61,37 @@ export function registerAttempts(app: FastifyInstance, pool: Pool, requireUser: 
     return { saved: true };
   });
 
-  app.get("/me/earnings", async (request): Promise<Earnings> => {
-    const { rows } = await pool.query(
-      `select a.id as "attemptId", v.name as "studyName", v.product, v.reward::text as amount, ${rewardState} as state
-       from attempts a join study_versions v on v.id = a.version_id
-       where a.tester_id = $1 and a.status = 'submitted' order by a.submitted_at desc`,
-      [await requireUser(request)],
+  app.post("/attempts/:id/follow-up", async (request): Promise<{ saved: true }> => {
+    const userId = await requireUser(request);
+    const { id } = ids(request, "id");
+    const body = parse(followUpReplyRequest, request.body, "Write a reply before you send it.");
+    const { rowCount } = await pool.query(
+      `update follow_ups set ${"reply" in body ? "reply = $3, replied_at = now()" : "declined_at = now()"}
+       where attempt_id = $1 and tester_id = $2 and reply is null and declined_at is null`,
+      "reply" in body ? [id, userId, body.reply] : [id, userId],
     );
+    if (!rowCount) throw new HttpError(409, "nothing_asked", "There's no open question on this attempt.");
+    return { saved: true };
+  });
+
+  app.get("/me/earnings", async (request): Promise<Earnings> => {
+    const userId = await requireUser(request);
+    const { rows } = await pool.query(
+      `select "attemptId", kind, "studyName", product, amount, state from (
+         select a.id as "attemptId", 'attempt' as kind, v.name as "studyName", v.product, v.reward::text as amount, ${rewardState} as state, a.submitted_at as at
+         from attempts a join study_versions v on v.id = a.version_id where a.tester_id = $1 and a.status = 'submitted'
+         union all
+         select a.id, 'follow_up', v.name, v.product, f.reward::text, ${followUpState}, f.replied_at
+         from follow_ups f join attempts a on a.id = f.attempt_id join study_versions v on v.id = a.version_id where f.tester_id = $1 and f.reply is not null
+       ) all_rewards order by at desc`,
+      [userId],
+    );
+    const { rows: questions } = await pool.query(
+      `select f.attempt_id as "attemptId", v.name as "studyName", f.reward::text as amount
+       from follow_ups f join attempts a on a.id = f.attempt_id join study_versions v on v.id = a.version_id
+       where f.tester_id = $1 and f.reply is null and f.declined_at is null order by f.created_at desc`, [userId]);
     const total = (...states: string[]) => rows.filter((r) => states.includes(r.state)).reduce((sum, r) => sum + BigInt(r.amount), 0n).toString();
-    return { inReview: total("in_review", "needs_reply"), owed: total("owed", "ready", "sending"), received: total("received"), rewards: rows };
+    return { inReview: total("in_review", "needs_reply"), owed: total("owed", "ready", "sending"), received: total("received"), rewards: rows, questions };
   });
 
   app.get("/me/spending", async (request): Promise<Spending> => {

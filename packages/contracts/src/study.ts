@@ -96,6 +96,8 @@ export const findingRequest = z.strictObject({
   attemptIds: z.array(z.uuid()).min(1, "Choose at least one attempt that shows this.").max(100),
 });
 
+export const followUpRequest = z.strictObject({ question: text(1000, "Write your question.") });
+export const followUpReplyRequest = z.union([z.strictObject({ reply: text(4000, "Write a reply before you send it.") }), z.strictObject({ decline: z.literal(true) })]);
 export const nameRequest = z.strictObject({ name: text(32, "Write a name, or cancel.") });
 
 // Amounts below are shannons, as decimal strings.
@@ -105,7 +107,7 @@ export type StudySummary = {
 };
 export type Study = {
   id: string; status: "draft" | "open" | "closed"; revision: number; draft: StudyDraft; maxSpend: string | null;
-  submitted: number; inProgress: number; awaitingReview: number; invitePath: string | null;
+  submitted: number; inProgress: number; awaitingReview: number; invitePath: string | null; reportPath: string | null;
 };
 export type Listing = {
   id: string; name: string; product: string; task: string; minutes: number; device: StudyDraft["device"]; reward: string; full: boolean;
@@ -115,12 +117,18 @@ export type Invitation = {
   device: StudyDraft["device"]; experience: string; reward: string; followUpReward: string | null;
   state: "open" | "full" | "closed"; isOwner: boolean; attempt: { id: string; status: AttemptStatus } | null;
 };
+/** One optional, separately paid question. Saying no never affects the first reward. */
+export type FollowUp = {
+  id: string; question: string; reward: string; reply: string | null;
+  state: "asked" | "declined" | "replied"; rewardId: string | null; rewardState: RewardState | null;
+};
 export type AttemptStatus = "held" | "working" | "submitted" | "expired";
 export type RewardState = "in_review" | "needs_reply" | "owed" | "ready" | "sending" | "received";
 export type Attempt = {
   id: string; status: AttemptStatus; studyName: string; product: string; task: string; targetUrl: string | null;
   imageId: string; reward: string; prediction: string | null; rewardState: RewardState | null; rewardId: string | null;
   clarification: { id: string; reason: "pin" | "explanation" | "other"; note: string } | null;
+  followUp: FollowUp | null;
 };
 /** Shown to researchers: the tester's own display name, or null to show their number. */
 export type Response = {
@@ -129,6 +137,7 @@ export type Response = {
 export type ResponseDetail = Response & {
   imageId: string; prediction: string; explanation: string; pin: Pin | null; reward: string;
   clarifications: { id: string; reason: string; note: string; reply: string | null; pin: Pin | null }[];
+  followUp: FollowUp | null; followUpReward: string; followUpsLeft: number;
 };
 export type Finding = {
   id: string; title: string; suggestion: string;
@@ -137,9 +146,16 @@ export type Finding = {
 export type Report = { submitted: number; finished: number; stopped: number; imageId: string; findings: Finding[] };
 export type Earnings = {
   inReview: string; owed: string; received: string;
-  rewards: { attemptId: string; studyName: string; product: string; amount: string; state: RewardState }[];
+  rewards: { attemptId: string; kind: "attempt" | "follow_up"; studyName: string; product: string; amount: string; state: RewardState }[];
+  /** Questions waiting for an answer. Nothing is owed for these yet. */
+  questions: { attemptId: string; studyName: string; amount: string }[];
 };
 export type Spending = {
   paid: string; needsApproval: string;
   studies: { id: string; name: string; paidCount: number; awaiting: number; paid: string }[];
+};
+/** What anyone with a report link can see: totals and the owner's own wording. No names, quotes, images or amounts. */
+export type PublicReport = {
+  studyName: string; product: string; submitted: number; finished: number; stopped: number;
+  findings: { title: string; suggestion: string; count: number }[];
 };

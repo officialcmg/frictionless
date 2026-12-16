@@ -1,16 +1,12 @@
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import Link from "next/link";
-import { AccountButton, Brand } from "../components/ui.tsx";
+import { Brand, SiteHeader } from "../components/ui.tsx";
 
 export default function Home() {
   return (
     <div className="page">
       <section className="landing">
-        <header className="top">
-          <Brand />
-          <nav aria-label="Main"><a href="#solution">How it works</a><Link href="/explore">For testers</Link></nav>
-          <div className="actions"><AccountButton plain /><Link className="btn ink" href="/studies">Run a test<ArrowUpRight aria-hidden="true" /></Link></div>
-        </header>
+        <SiteHeader />
         <main>
           <section className="hero">
             <div>

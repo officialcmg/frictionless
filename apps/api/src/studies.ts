@@ -2,12 +2,12 @@ import { createHash, createHmac } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import sharp, { type OutputInfo } from "sharp";
 import {
-  budget, clarifyRequest, draftProblems, emptyDraft, findingRequest, publishRequest, saveDraftRequest, SHANNONS_PER_CKB, studyDraft,
-  claimRequest, type Finding, type Invitation, type Listing, type Report, type Response, type ResponseDetail, type Study, type StudySummary,
+  budget, clarifyRequest, followUpRequest, draftProblems, emptyDraft, findingRequest, publishRequest, saveDraftRequest, SHANNONS_PER_CKB, studyDraft,
+  claimRequest, type Finding, type Invitation, type Listing, type PublicReport, type Report, type Response, type ResponseDetail, type Study, type StudySummary,
 } from "@frictionless/contracts";
 import { claimSlot, transaction, type Db, type Pool } from "@frictionless/db";
 import { HttpError, ids, isId, notFound, parse, type RequireUser } from "./http.ts";
-import { rewardId, rewardState, toPin } from "./rewards.ts";
+import { findFollowUp, rewardId, rewardState, toPin } from "./rewards.ts";
 
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const MAX_STUDIES = 50;
@@ -22,6 +22,8 @@ export function registerStudies(app: FastifyInstance, pool: Pool, requireUser: R
     const { rows: [{ id }] } = await db.query("select gen_random_uuid() as id");
     await db.query("insert into invites (id, study_id, token_hash) values ($1, $2, $3)", [id, studyId, tokenHash(inviteToken(id))]);
   }
+
+  const reportToken = (id: string) => createHmac("sha256", linkSecret).update(`report:${id}`).digest("base64url");
 
   /** Someone else's study looks the same as one that doesn't exist. */
   async function ownStudy(db: Db, studyId: string, userId: string, lock = false) {
@@ -75,10 +77,12 @@ export function registerStudies(app: FastifyInstance, pool: Pool, requireUser: R
     );
     const { rows: [invite] } = await pool.query(
       "select id from invites where study_id = $1 and revoked_at is null order by created_at desc limit 1", [study.id]);
+    const { rows: [report] } = await pool.query("select id from report_links where study_id = $1 and revoked_at is null", [study.id]);
     return {
       id: study.id, status: study.status, revision: study.revision, draft: studyDraft.parse(study.draft),
       maxSpend: counts?.maxSpend ?? null, submitted: counts?.submitted ?? 0, inProgress: counts?.inProgress ?? 0,
       awaitingReview: counts?.awaitingReview ?? 0, invitePath: invite ? `/s/${inviteToken(invite.id)}` : null,
+      reportPath: report ? `/r/${reportToken(report.id)}` : null,
     };
   });
 
@@ -188,6 +192,44 @@ export function registerStudies(app: FastifyInstance, pool: Pool, requireUser: R
     return { invitePath: `/s/${inviteToken(invite.id)}` };
   });
 
+  app.post("/studies/:id/share", async (request): Promise<{ reportPath: string }> => {
+    const userId = await requireUser(request);
+    const { id } = ids(request, "id");
+    return transaction(pool, async (db) => {
+      await ownPublished(db, id, userId, true);
+      const { rows: [live] } = await db.query("select id from report_links where study_id = $1 and revoked_at is null", [id]);
+      if (live) return { reportPath: `/r/${reportToken(live.id)}` };
+      const { rows: [{ id: linkId }] } = await db.query("select gen_random_uuid() as id");
+      await db.query("insert into report_links (id, study_id, token_hash) values ($1, $2, $3)", [linkId, id, tokenHash(reportToken(linkId))]);
+      return { reportPath: `/r/${reportToken(linkId)}` };
+    });
+  });
+
+  app.delete("/studies/:id/share", async (request): Promise<{ off: true }> => {
+    const { id } = ids(request, "id");
+    await ownPublished(pool, id, await requireUser(request));
+    await pool.query("update report_links set revoked_at = now() where study_id = $1 and revoked_at is null", [id]);
+    return { off: true };
+  });
+
+  // Open to anyone with the link. Built from separate totals, so private answers can't slip in.
+  app.get("/r/:token", async (request): Promise<PublicReport> => {
+    const { rows: [study] } = await pool.query(
+      `select v.id, v.name as "studyName", v.product,
+         count(a.id)::int as submitted, count(a.id) filter (where a.outcome = 'finished')::int as finished, count(a.id) filter (where a.outcome = 'stopped')::int as stopped
+       from report_links l join studies s on s.id = l.study_id join study_versions v on v.id = s.current_version_id
+       left join attempts a on a.version_id = v.id and a.status = 'submitted'
+       where l.token_hash = $1 and l.revoked_at is null group by v.id`,
+      [tokenHash((request.params as { token: string }).token)],
+    );
+    if (!study) throw new HttpError(404, "bad_link", "This report isn't shared any more.");
+    const { id: versionId, ...totals } = study;
+    const { rows: findings } = await pool.query(
+      `select f.title, f.suggestion, count(*)::int as count from findings f join finding_attempts fa on fa.finding_id = f.id
+       where f.version_id = $1 group by f.id order by count(*) desc, f.created_at`, [versionId]);
+    return { ...totals, findings };
+  });
+
   app.get("/explore", async (): Promise<Listing[]> => {
     const { rows } = await pool.query(
       `select s.id, v.name, v.product, v.task, v.minutes, v.device, v.reward::text as reward,
@@ -261,7 +303,9 @@ export function registerStudies(app: FastifyInstance, pool: Pool, requireUser: R
     const { id, attemptId } = ids(request, "id", "attemptId");
     const { versionId } = await ownPublished(pool, id, await requireUser(request));
     const { rows: [row] } = await pool.query(
-      `select r.*, v.image_id, v.reward::text as reward from (${responses}) r join study_versions v on v.id = r.version_id where r.id = $2`, [versionId, attemptId]);
+      `select r.*, v.image_id, v.reward::text as reward, v.follow_up_reward::text as follow_up_reward,
+         v.follow_up_limit - (select count(*)::int from follow_ups f join attempts b on b.id = f.attempt_id where b.version_id = v.id) as follow_ups_left
+       from (${responses}) r join study_versions v on v.id = r.version_id where r.id = $2`, [versionId, attemptId]);
     if (!row) throw notFound();
     const { rows: clarifications } = await pool.query(
       "select id, reason, note, reply, pin_x, pin_y from clarifications where attempt_id = $1 order by created_at", [attemptId]);
@@ -269,6 +313,7 @@ export function registerStudies(app: FastifyInstance, pool: Pool, requireUser: R
       ...toResponse(row), imageId: row.image_id, prediction: row.prediction, explanation: row.explanation, reward: row.reward,
       pin: toPin(row.pin_x, row.pin_y),
       clarifications: clarifications.map((c) => ({ id: c.id, reason: c.reason, note: c.note, reply: c.reply, pin: toPin(c.pin_x, c.pin_y) })),
+      followUp: await findFollowUp(pool, attemptId), followUpReward: row.follow_up_reward, followUpsLeft: row.follow_ups_left,
     };
   });
 
@@ -307,6 +352,42 @@ export function registerStudies(app: FastifyInstance, pool: Pool, requireUser: R
         "insert into clarifications (attempt_id, reason, note) values ($1, $2, $3) on conflict (attempt_id) where replied_at is null do nothing", [attemptId, reason, note]);
       if (!rowCount) throw new HttpError(409, "already_asked", "You've already asked. Wait for the tester's reply.");
       return { asked: true };
+    });
+  });
+
+  /** One optional paid question, only after the first reward has arrived, and never beyond the published limit. */
+  app.post("/studies/:id/responses/:attemptId/follow-up", async (request): Promise<{ asked: true }> => {
+    const userId = await requireUser(request);
+    const { id, attemptId } = ids(request, "id", "attemptId");
+    const { question } = parse(followUpRequest, request.body);
+    return transaction(pool, async (db) => {
+      // Locking the study makes questions to different testers take turns, so the limit holds.
+      const { versionId } = await ownPublished(db, id, userId, true);
+      const { testerId } = await lockAttempt(db, versionId, attemptId);
+      const { rows: [state] } = await db.query(
+        `select ${rewardState} as reward, v.follow_up_limit > (select count(*) from follow_ups f join attempts b on b.id = f.attempt_id where b.version_id = v.id) as room
+         from attempts a join study_versions v on v.id = a.version_id where a.id = $1`, [attemptId]);
+      if (state.reward !== "received") throw new HttpError(409, "not_paid", "Pay the first reward before you ask a follow-up.");
+      if (await findFollowUp(db, attemptId)) throw new HttpError(409, "already_asked", "You've already asked this tester a follow-up.");
+      if (!state.room) throw new HttpError(409, "limit", "You've used all the follow-ups in this study's budget.");
+      await db.query(
+        "insert into follow_ups (attempt_id, tester_id, question, reward) select $1, $2, $3, follow_up_reward from study_versions where id = $4",
+        [attemptId, testerId, question, versionId]);
+      return { asked: true };
+    });
+  });
+
+  app.post("/studies/:id/responses/:attemptId/follow-up/accept", async (request): Promise<{ accepted: true }> => {
+    const userId = await requireUser(request);
+    const { id, attemptId } = ids(request, "id", "attemptId");
+    return transaction(pool, async (db) => {
+      const { versionId } = await ownPublished(db, id, userId);
+      await lockAttempt(db, versionId, attemptId);
+      const { rowCount } = await db.query(
+        `insert into rewards (follow_up_id, payer_id, recipient_id, amount) select id, $2, tester_id, reward from follow_ups
+         where attempt_id = $1 and reply is not null on conflict (follow_up_id) do update set follow_up_id = excluded.follow_up_id where false`, [attemptId, userId]);
+      if (!rowCount && (await findFollowUp(db, attemptId))?.state !== "replied") throw new HttpError(409, "no_reply", "The tester hasn't replied yet.");
+      return { accepted: true };
     });
   });
 

@@ -30,6 +30,9 @@ async function look(page: Page, name: string, project: string) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${name} at 360`).toBeLessThanOrEqual(0);
     await page.setViewportSize(size);
   }
+  // The logo sits on the same left edge as everywhere else, including while creating a study or taking a test.
+  const edge = await page.evaluate(() => [document.querySelector(".top .brand")!.getBoundingClientRect().x, parseFloat(getComputedStyle(document.querySelector(".top")!).paddingLeft)]);
+  expect(Math.abs(edge[0]! - edge[1]!), `${name} logo`).toBeLessThan(1);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/${project}-${name}.png`, fullPage: true });
 }
 

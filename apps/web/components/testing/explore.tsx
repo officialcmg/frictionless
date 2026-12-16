@@ -15,7 +15,7 @@ export function Explore() {
       <Title sub="Pick something you’ve never tried. Tell the team what you see.">Explore tests</Title>
       <Loader state={listings}>{(all) => {
         const shown = all.filter((s) => (device === "all" || s.device === device || s.device === "any") && s.minutes <= Number(time));
-        if (!all.length) return <Notice label="Explore tests" title="No public studies right now." text="Check back soon, or open a study link someone has sent you." icon={Scan} />;
+        if (!all.length) return <Notice inside label="Explore tests" title="No public studies right now." text="Check back soon, or open a study link someone has sent you." icon={Scan} />;
         return (
           <>
             <div className="actions">

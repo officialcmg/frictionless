@@ -157,9 +157,138 @@ test("problems before sending leave everything unpaid and ready", async ({ brows
 test("balances come from the person's own wallet, only when asked", async ({ browser }) => {
   const { owner } = await accepted(browser);
   await owner.goto("/payments");
-  await expect(owner.getByText("– CKB").first()).toBeVisible();
+  await expect(owner.getByText("Not shown yet").first()).toBeVisible();
   await owner.getByRole("button", { name: "Show balance" }).click();
   await expect(owner.getByText("1,500 CKB")).toBeVisible();
   await expect(owner.getByText("803 CKB")).toBeVisible();
   await shot(owner, "p6-balances");
+});
+
+test("a paid follow-up, from question to reward, then a shared report", async ({ browser }) => {
+  const { owner, tester, studyId } = await accepted(browser);
+  await ready(tester);
+  await openPay(owner);
+  await owner.getByRole("button", { name: "Confirm payment" }).click();
+  await expect(owner.getByText("Your wallet says 300 test CKB was sent.")).toBeVisible();
+  await expect(owner.getByRole("link", { name: "Ask a paid follow-up" })).toHaveCount(0);
+  await tester.reload();
+  await tester.getByRole("button", { name: "Check my balance" }).click();
+  await expect(tester.getByText("It’s in your payment balance.")).toBeVisible();
+  await owner.reload();
+  await owner.getByRole("link", { name: "Ask a paid follow-up" }).click();
+  await owner.getByLabel("Question").fill("Which words made it sound like a fee?");
+  await shot(owner, "f1-ask");
+  await owner.getByRole("button", { name: "Send question" }).click();
+  await expect(owner.getByText("Waiting for their reply")).toBeVisible();
+
+  await tester.goto("/earnings");
+  await shot(tester, "f2-question-in-earnings");
+  await tester.getByRole("link", { name: /one more question/ }).click();
+  await tester.getByLabel("Your reply").fill("“Channel funding” sounded like an activation charge.");
+  await shot(tester, "f3-answer");
+  await tester.getByRole("button", { name: "Send reply" }).click();
+  await expect(tester.getByRole("heading", { name: "Thanks for explaining." })).toBeVisible();
+  await shot(tester, "f4-thanks");
+  await owner.reload();
+  await owner.getByRole("button", { name: "Accept reply · 100 test CKB" }).click();
+  await expect(owner.getByText("Waiting for Participant 1")).toBeVisible();
+  await tester.reload();
+  await ready(tester);
+  await owner.reload();
+  await owner.getByRole("button", { name: "Pay 100 test CKB" }).click();
+  await owner.getByRole("button", { name: "Confirm payment" }).click();
+  await expect(owner.getByText("Your wallet says 100 test CKB was sent.")).toBeVisible();
+  await shot(owner, "f5-both");
+
+  await owner.goto(`/studies/${studyId}`);
+  await owner.getByRole("button", { name: "Add a finding" }).click();
+  await owner.getByLabel("What did they do?").fill("mistook funding for a fee.");
+  await owner.getByLabel(/Participant 1/).check();
+  await owner.getByLabel("What to try next").fill("Show what stays spendable.");
+  await owner.getByRole("button", { name: "Save finding" }).click();
+  await owner.getByRole("button", { name: "Share report" }).click();
+  await owner.getByRole("button", { name: "Create a link" }).click();
+  await shot(owner, "f6-share");
+  const link = await owner.getByLabel("Report link").inputValue();
+  const visitor = await (await browser.newContext(test.info().project.use)).newPage();
+  await visitor.goto(link);
+  await expect(visitor.getByRole("heading", { name: "1 of 1 mistook funding for a fee." })).toBeVisible();
+  expect(await visitor.content()).not.toContain("charged as a fee");
+  await shot(visitor, "f7-public-report");
+  await owner.getByRole("button", { name: "Turn off link" }).click();
+  await expect(owner.getByRole("button", { name: "Create a link" })).toBeVisible();
+  await visitor.reload();
+  await expect(visitor.getByText("This report isn’t shared.")).toBeVisible();
+});
+
+test("adding, withdrawing, setting up and moving funds", async ({ browser }) => {
+  const { owner } = await accepted(browser);
+  const open = async (path: string) => { await owner.goto(path); await owner.getByRole("button", { name: "Open wallet" }).click(); };
+  await open("/payments/add");
+  const qr = owner.getByRole("img", { name: "QR code of your wallet address" });
+  const box = (await qr.boundingBox())!;
+  expect([Math.round(box.width), Math.round(box.height)]).toEqual([190, 190]);
+  await expect(owner.getByRole("textbox", { name: "Wallet address" })).toHaveValue(/^ckt1/);
+  await owner.getByRole("button", { name: "Check deposit" }).click();
+  await expect(owner.getByText("Nothing new has arrived yet.")).toBeVisible();
+  await shot(owner, "w1-add");
+
+  await open("/payments/withdraw");
+  const review = owner.getByRole("button", { name: "Review withdrawal" });
+  await expect(review).toBeDisabled();
+  await owner.getByLabel("Recipient address").fill("ckb1qrealmoney");
+  for (const [amount, message] of [["abc", "Enter an amount"], ["1.123456789", "Enter an amount"], ["1500.00000001", "more than your wallet holds"]] as const) {
+    await owner.getByLabel("Amount in CKB").fill(amount);
+    await expect(owner.getByText(message)).toBeVisible();
+    await expect(review).toBeDisabled();
+  }
+  await owner.getByLabel("Amount in CKB").fill("250.5");
+  await review.click();
+  await expect(owner.getByText("That isn't a testnet CKB address.")).toBeVisible();
+  await owner.getByLabel("Recipient address").fill("ckt1qexample");
+  await shot(owner, "w2-withdraw");
+  await review.click();
+  await expect(owner.getByText("Your withdrawal of 250.5 CKB is on the network.")).toBeVisible();
+
+  await open("/payments/setup");
+  await owner.getByLabel("For paying testers").fill("99");
+  await expect(owner.getByText("A channel needs at least 100 CKB.")).toBeVisible();
+  await owner.getByLabel("For paying testers").fill("1450");
+  await expect(owner.getByText("Leave room in your wallet")).toBeVisible();
+  await owner.getByLabel("For paying testers").fill("1000");
+  await shot(owner, "w3-setup");
+  await owner.getByRole("button", { name: "Review transfer" }).click();
+  await expect(owner.getByRole("heading", { name: "Preparing payments" })).toBeVisible();
+  await shot(owner, "w4-opening");
+  await owner.waitForTimeout(1600);
+  await owner.getByRole("button", { name: "Check status" }).click();
+  await expect(owner.getByRole("heading", { name: "Payments ready" })).toBeVisible();
+
+  await open("/payments/manage");
+  await shot(owner, "w5-manage");
+  await expect(owner.getByText("Available to pay testers")).toBeVisible();
+});
+
+test("a tester without room to receive is stopped before doing any work", async ({ browser }) => {
+  const { owner, studyId } = await accepted(browser);
+  const link = (await call(owner, `/api/studies/${studyId}`)).data.invitePath as string;
+  const { viewport, isMobile, hasTouch, userAgent, baseURL } = test.info().project.use;
+  const start = async () => {
+    const page = await person(browser, { viewport, isMobile, hasTouch, userAgent, baseURL });
+    await page.goto(link);
+    await page.getByLabel("I’m new to").check();
+    await page.getByLabel("I agree to share").check();
+    await page.getByRole("button", { name: "Start test" }).click();
+    return page;
+  };
+  const able = await start();
+  await expect(able.getByRole("heading", { name: "Ready to receive rewards" })).toBeVisible();
+  await shot(able, "r1-ready");
+  await able.getByRole("button", { name: "Begin attempt" }).click();
+  await expect(able.getByRole("heading", { name: "What do you think happens next?" })).toBeVisible();
+  await mode("noroom");
+  const blocked = await start();
+  await expect(blocked.getByRole("heading", { name: "We can’t deliver your reward yet." })).toBeVisible();
+  await shot(blocked, "r2-blocked");
+  expect((await call(blocked, `/api${link}`)).data.attempt).toBeNull();
 });

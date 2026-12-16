@@ -55,7 +55,7 @@ export function PinPicker({ imageId, pin, onChange }: { imageId: string; pin: Pi
           {pin && <span className="pin" style={at(pin)} aria-hidden="true">1</span>}
         </div>
       </div>
-      <small id="pin-help">Tap the part that influenced you. With a keyboard, use the arrow keys.{pin && <> <button type="button" className="link" onClick={() => onChange(null)}>Remove pin</button></>}</small>
+      <small id="pin-help" className="pinHelp">Tap the part that influenced you. With a keyboard, use the arrow keys.{pin && <> <button type="button" className="link" onClick={() => onChange(null)}>Remove pin</button></>}</small>
     </div>
   );
 }

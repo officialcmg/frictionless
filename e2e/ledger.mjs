@@ -11,6 +11,7 @@ let mode = "ok";
 
 const routes = {
   "/mode": (body) => { mode = body.mode; return {}; },
+  "/room": () => ({ room: mode === "noroom" ? "15100000000" : "45000000000" }),
   "/sends": ({ paymentHash }) => ({ count: find(paymentHash)?.sends ?? 0 }),
   "/request": ({ amount }) => {
     if (mode === "noroom") throw new Error("Your account isn't ready to receive this reward yet. It's still owed to you. Adding money to your wallet won't fix this.");

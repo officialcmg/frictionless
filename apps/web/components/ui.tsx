@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, LoaderCircle, LogIn, TriangleAlert, UserRound, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, LoaderCircle, LogIn, TriangleAlert, UserRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { SHANNONS_PER_CKB, type RewardState } from "@frictionless/contracts";
@@ -83,10 +83,26 @@ export function Shell({ section, width = "", children }: { section?: Section | "
 }
 
 /** The plainer header used while someone is in the middle of something. */
+/** The header for pages anyone can see. Same size and position as the signed-in one. */
+export function SiteHeader() {
+  const { user } = useSession();
+  return (
+    <header className="top siteTop">
+      <Brand />
+      <nav aria-label="Main"><Link href="/#solution">How it works</Link><Link href="/explore">For testers</Link></nav>
+      <div className="grow" />
+      <div className="actions">
+        {user ? <HeaderAccount selected={false} /> : <AccountButton plain />}
+        <Link className="btn ink" href="/studies">Run a test<ArrowUpRight aria-hidden="true" /></Link>
+      </div>
+    </header>
+  );
+}
+
 export function FocusShell({ title, exit, children }: { title: string; exit: ReactNode; children: ReactNode }) {
   return (
     <div className="page">
-      <header className="top"><Brand /><b className="desktop">{title}</b>{exit}</header>
+      <header className="top focusTop"><Brand /><b className="desktop">{title}</b>{exit}</header>
       {children}
     </div>
   );
@@ -106,12 +122,13 @@ export function Symbol({ icon: Icon }: { icon: LucideIcon }) {
   return <div className="symbol"><Icon aria-hidden="true" /></div>;
 }
 
-export function Notice({ label, title, text, icon, children }: { label: string; title: string; text: ReactNode; icon: LucideIcon; children?: ReactNode }) {
+/** `inside` is for pages that already have their own title: a smaller heading, and no repeated label. */
+export function Notice({ label, title, text, icon, inside = false, children }: { inside?: boolean; label: string; title: string; text: ReactNode; icon: LucideIcon; children?: ReactNode }) {
   return (
     <div className="card stack pad center mt gap">
       <Symbol icon={icon} />
-      <div className="signal">{label}</div>
-      <Title sub={text}>{title}</Title>
+      {!inside && <div className="signal">{label}</div>}
+      {inside ? <div className="stack tight"><h2>{title}</h2><p className="sub">{text}</p></div> : <Title sub={text}>{title}</Title>}
       {children && <div className="actions" style={{ justifyContent: "center" }}>{children}</div>}
     </div>
   );
@@ -128,10 +145,10 @@ export function Steps({ step, of = 3, title, text }: { step: number; of?: number
   );
 }
 
-export function SignInNotice({ title = "Sign in to continue", text = "Use your email. You don't need to add any money." }) {
+export function SignInNotice({ inside = false }: { inside?: boolean }) {
   const { signIn, opening } = useSession();
   return (
-    <Notice label="Your account" title={title} text={text} icon={LogIn}>
+    <Notice label="Your account" title="Sign in to continue" text="Use your email. You don’t need to add any money." icon={LogIn} inside={inside}>
       <button className="btn primary" onClick={signIn} disabled={opening}>{opening ? "Opening…" : "Continue with email"}</button>
     </Notice>
   );

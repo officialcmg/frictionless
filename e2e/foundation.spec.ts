@@ -29,6 +29,7 @@ test("session cookies work through /api and sign-out ends them", async ({ page, 
   expect(await page.evaluate(() => document.cookie)).toBe("");
 
   await page.reload();
+  await page.getByRole("link", { name: "Account" }).click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("button", { name: "Sign in" })).toBeEnabled();
   await context.addCookies([session!]);
@@ -96,5 +97,34 @@ test("the sample report fits every screen", async ({ page }) => {
   for (const width of [1440, 1024, 390, 360]) {
     await page.setViewportSize({ width, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), String(width)).toBeLessThanOrEqual(0);
+  }
+});
+
+test("message cards are centered and the same width everywhere", async ({ page }) => {
+  await page.setViewportSize({ width: 1680, height: 980 });
+  for (const path of ["/studies", "/earnings", "/payments", "/account", "/s/nope"]) {
+    await page.goto(path);
+    const card = page.locator(".card.center");
+    await expect(card).toBeVisible();
+    const [outer, title, text] = await Promise.all([card.boundingBox(), card.locator("h1, h2").boundingBox(), card.locator(".sub").boundingBox()]);
+    const middle = (b: typeof outer) => b!.x + b!.width / 2;
+    expect(outer!.width, path).toBe(700);
+    for (const part of [title, text]) expect(Math.abs(middle(part) - middle(outer)), path).toBeLessThan(1.5);
+  }
+});
+
+test("the header never changes size or position between pages", async ({ page }) => {
+  for (const width of [1024, 1440, 1680, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    const seen = new Set<string>();
+    for (const path of ["/", "/sample", "/studies", "/explore", "/payments", "/account", "/nowhere"]) {
+      await page.goto(path);
+      seen.add(await page.evaluate(() => {
+        const box = (selector: string) => { const r = document.querySelector(selector)!.getBoundingClientRect(); return [r.x, r.y, r.height].map(Math.round).join(); };
+        const size = (selector: string) => getComputedStyle(document.querySelector(selector)!).fontSize;
+        return [box(".top"), box(".top .brand"), size(".top .brand"), size(".top nav a"), size(".top button, .top .btn"), document.documentElement.scrollWidth - window.innerWidth].join(" | ");
+      }));
+    }
+    expect([...seen], String(width)).toHaveLength(1);
   }
 });

@@ -7,11 +7,12 @@ import type { Study } from "@frictionless/contracts";
 import { api } from "../api.ts";
 import { Back, ErrorText, Go, Loader, Shell, Symbol, TestnetNote, Title, useAction, useData } from "../ui.tsx";
 
-export function CopyLink({ label, path }: { label: string; path: string }) {
+/** `plain` copies the text as it is, instead of turning a path into a full link. */
+export function CopyLink({ label, path, plain = false }: { label: string; path: string; plain?: boolean }) {
   const [origin, setOrigin] = useState("");
   const [state, setState] = useState<"idle" | "copied" | "manual">("idle");
   const input = useRef<HTMLInputElement>(null);
-  useEffect(() => setOrigin(window.location.origin), []);
+  useEffect(() => setOrigin(plain ? "" : window.location.origin), [plain]);
   useEffect(() => {
     if (state !== "copied") return;
     const timer = setTimeout(() => setState("idle"), 1900);
@@ -25,9 +26,9 @@ export function CopyLink({ label, path }: { label: string; path: string }) {
         <button className="btn primary" onClick={async () => {
           try { await navigator.clipboard.writeText(origin + path); setState("copied"); }
           catch { input.current?.select(); setState("manual"); }
-        }}>{state === "copied" ? "Copied!" : "Copy link"}</button>
+        }}>{state === "copied" ? "Copied!" : plain ? "Copy" : "Copy link"}</button>
       </div>
-      <small role="status">{state === "manual" ? "Link selected. Press ⌘C or Ctrl+C to copy." : state === "copied" ? "Link copied." : ""}</small>
+      <small role="status">{state === "manual" ? "Selected. Press ⌘C or Ctrl+C to copy." : state === "copied" ? "Copied." : ""}</small>
     </div>
   );
 }
@@ -47,7 +48,7 @@ export function Invite({ id }: { id: string }) {
           <div className="card stack pad">
             <div className="row"><Symbol icon={MousePointer2} /><div><h3>{draft.name}</h3><p>{draft.product}</p></div></div>
             <CopyLink label="Study link" path={invitePath} />
-            <div className="pair"><Link className="btn" href={invitePath}>Preview invitation</Link><Go href={`/studies/${id}`}>View study</Go></div>
+            <div className="pair"><Link className="btn" href={invitePath}>Preview invitation</Link><Link className="btn" href={`/studies/${id}`}>View study</Link></div>
           </div>
           <div className="card stack pad">
             <h3>Ready to share</h3>

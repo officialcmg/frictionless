@@ -1,10 +1,11 @@
 "use client";
 
 import { KeyWayProvider, friendlyKeyWayError, useCkbWallet, useFiber, useKeyWay, type FiberPaymentPreview } from "@ckb-keyway/react";
+import { ccc } from "@ckb-ccc/core";
 import { useCallback, useEffect, useRef } from "react";
 import type { ChallengeResponse, Me } from "@frictionless/contracts";
 import { api } from "./api.ts";
-import type { PaymentWallet, Quote, WalletProps } from "./wallet-types.ts";
+import type { Channel, FundsWallet, Quote, WalletProps } from "./wallet-types.ts";
 
 type Approve = (quote: Quote) => Promise<boolean>;
 const friendly = (problem: unknown, fallback: string) => friendlyKeyWayError(problem instanceof Error ? problem.message : fallback);
@@ -84,13 +85,42 @@ function Steps({ step, onSignedIn, onProblem, approve }: WalletProps & { approve
   return null;
 }
 
-function paymentWallet(fiber: { current: ReturnType<typeof useFiber> }, ckbWallet: { current: ReturnType<typeof useCkbWallet> }, approve: { current: Approve | null }): PaymentWallet {
+function paymentWallet(fiber: { current: ReturnType<typeof useFiber> }, ckbWallet: { current: ReturnType<typeof useCkbWallet> }, approve: { current: Approve | null }): FundsWallet {
   const node = () => {
     if (!fiber.current.node) throw new Error("Your payment account stopped. Please try again.");
     return fiber.current.node;
   };
   const readyChannels = async () => (await fiber.current.refreshChannels()).filter((c) => c.status === "ready" && c.asset.kind === "ckb");
-  const wallet: PaymentWallet = {
+  const signer = () => {
+    if (!ckbWallet.current.signer) throw new Error("Your wallet isn't open. Please try again.");
+    return ckbWallet.current.signer;
+  };
+  const wallet: FundsWallet = {
+    address: () => signer().getRecommendedAddress(),
+    async channels() {
+      const shown: Partial<Record<string, Channel["status"]>> = { pending: "opening", ready: "ready", closing: "closing" };
+      return (await fiber.current.refreshChannels()).flatMap((c) => {
+        const status = c.asset.kind === "ckb" ? shown[c.status] : undefined;
+        return status ? [{ id: c.id, status, canSend: c.canSend, canReceive: c.canReceive }] : [];
+      });
+    },
+    async openChannel(amount) {
+      const peer = process.env.NEXT_PUBLIC_FIBER_PEER;
+      const opened = await fiber.current.openChannel({ fundingAmount: amount, public: false, ...(peer && { peer }) });
+      return { reserveMissing: Boolean(opened.feeReserveError) };
+    },
+    closeChannel: (id) => fiber.current.closeChannel(id as `0x${string}`),
+    async withdraw(to, amount) {
+      const account = signer();
+      const address = await ccc.Address.fromString(to, account.client).catch(() => { throw new Error("That isn't a testnet CKB address. It should start with ckt1."); });
+      const output = ccc.CellOutput.from({ capacity: amount, lock: address.script });
+      const least = ccc.fixedPointFrom(output.occupiedSize);
+      if (amount < least) throw new Error(`Send at least ${ccc.fixedPointToString(least)} CKB. The network refuses smaller amounts to this address.`);
+      const transaction = ccc.Transaction.from({ outputs: [output] });
+      await transaction.completeInputsByCapacity(account);
+      await transaction.completeFeeBy(account);
+      return { transaction: await account.sendTransaction(transaction) };
+    },
     async balances() {
       const [onChain, channels] = await Promise.all([ckbWallet.current.refreshBalance(), readyChannels()]);
       return { wallet: onChain, canSend: channels.reduce((sum, c) => sum + c.canSend, 0n), canReceive: channels.reduce((most, c) => (c.canReceive > most ? c.canReceive : most), 0n) };

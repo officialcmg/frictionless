@@ -9,15 +9,18 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@ckb-ccc/core": "1.16.1",
     "@ckb-keyway/react": "0.2.21",
     "@frictionless/contracts": "0.0.0",
     "lucide-react": "1.93.0",
     "next": "16.5.2",
+    "qrcode": "1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@types/node": "24.19.5",
+    "@types/qrcode": "1.5.6",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "typescript": "7.0.2"
