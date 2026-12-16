@@ -2,7 +2,13 @@
 
 Two separate Chrome profiles signed in by email through CKB Keyway React 0.2.21. Each signed a distinct local identity challenge. CCC 1.16.1 verified both signatures as `CkbSecp256k1` with compressed public keys (0x followed by 66 hex digits). A separate negative test rejected replay, a changed role, a foreign origin and tampering. The probe issues no application session. A valid signature alone grants no study permissions.
 
-The live app accepted http://localhost:5173 (200) and rejected https://unregistered.invalid (403) at the auth cleanup endpoint. Preview remains unverified. The public app ID is in [live.tsx](../probes/live/live.tsx). Test accounts, email automation and browser state stay outside the repository.
+The live app accepted http://localhost:5173 (200) and rejected https://unregistered.invalid (403) at the auth cleanup endpoint. The owner added https://frictionless.chrismg.dev to the CKB Keyway allowlist. Both accounts completed live sign-in on that domain. The public app ID is in [live.tsx](../probes/live/live.tsx). Test accounts, email automation and browser state stay outside the repository.
+
+## Live application session check · 17 December 2026
+
+On `b614e76`, two isolated Chrome contexts used the deployed Sign in button at https://frictionless.chrismg.dev. Each started with a null user, verified its own email through CKB Keyway React 0.2.21 and signed the site's sign-in challenge. The test checked the origin, app ID, purpose and no-payment notice before signing. Both challenge and verification requests returned 200. No endpoint was mocked.
+
+Both browsers held distinct user IDs simultaneously. Each matched its own /api/me after reload. Both `__Host-fl_session` cookies were Secure, HttpOnly, SameSite=Lax and scoped to /. Signing out the creator left the tester signed in. Each app logout returned 200 and each SDK logout returned 204. For both users, /api/me returned a null user after logout, including when the old cookie was supplied explicitly. No funding, channel or payment action was part of this test.
 
 ## Local application session check
 

@@ -12,7 +12,7 @@ let cleanup = () => {};
 
 if (!url) {
   const run = (bin, args) => {
-    const result = spawnSync(bin, args, { encoding: "utf8" });
+    const result = spawnSync(bin, args, { encoding: "utf8", env: { ...process.env, LC_ALL: "C" } });
     if (result.status !== 0) throw new Error(`${bin} failed: ${result.error?.message ?? result.stderr}`);
   };
   const port = await new Promise((resolve) => {
@@ -28,7 +28,7 @@ if (!url) {
     rmSync(root, { recursive: true, force: true });
   };
   try {
-    run("initdb", ["-D", data, "-U", "postgres", "-A", "trust", "-E", "UTF8", "--no-sync"]);
+    run("initdb", ["-D", data, "-U", "postgres", "-A", "trust", "-E", "UTF8", "--locale=C", "--no-sync"]);
     run("pg_ctl", ["-D", data, "-w", "-l", join(root, "log"), "-o", `-p ${port} -c listen_addresses=127.0.0.1 -c unix_socket_directories= -c fsync=off`, "start"]);
   } catch (error) {
     cleanup();

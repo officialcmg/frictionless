@@ -1,13 +1,22 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { claimJob, completeJob, createPool, enqueueJob, failJob, type Job, type Pool } from "@frictionless/db";
+import { claimJob, completeJob, createPool, enqueueJob, expireHolds, failJob, type Job, type Pool } from "@frictionless/db";
 
 // Jobs here must be safe to repeat. Sending or retrying a payment is never a job.
 const handlers: Record<string, (pool: Pool, job: Job) => Promise<void>> = {
   async "auth.cleanup"(pool) {
     await pool.query("delete from auth_challenges where expires_at < now() - interval '1 day'");
     await pool.query("delete from sessions where expires_at < now() - interval '7 days'");
+    await pool.query("delete from jobs where completed_at < now() - interval '1 day'");
+  },
+  async "attempts.expire"(pool) {
+    await expireHolds(pool);
   },
 };
+
+const schedule = [
+  { kind: "auth.cleanup", everyMs: 60 * 60 * 1000, next: 0 },
+  { kind: "attempts.expire", everyMs: 60 * 1000, next: 0 },
+];
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error("DATABASE_URL is required");
@@ -16,12 +25,12 @@ const stop = new AbortController();
 for (const signal of ["SIGTERM", "SIGINT"] as const) process.on(signal, () => stop.abort());
 
 console.log("worker started");
-let nextCleanup = 0;
 while (!stop.signal.aborted) {
   try {
-    if (Date.now() >= nextCleanup) {
-      await enqueueJob(pool, { kind: "auth.cleanup", dedupeKey: "auth.cleanup" });
-      nextCleanup = Date.now() + 60 * 60 * 1000;
+    for (const item of schedule) {
+      if (Date.now() < item.next) continue;
+      await enqueueJob(pool, { kind: item.kind, dedupeKey: item.kind });
+      item.next = Date.now() + item.everyMs;
     }
     const job = await claimJob(pool);
     if (job) {
