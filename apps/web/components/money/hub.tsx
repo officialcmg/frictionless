@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import type { Earnings as EarningsData, Spending as SpendingData } from "@frictionless/contracts";
 import { useSession } from "../session.tsx";
-import { Back, ckb, ErrorText, Line, Loader, Notice, rewardLabel, Shell, SignInNotice, Title, useAction, useData } from "../ui.tsx";
+import { Back, ckb, ErrorText, Go, TestnetNote, Line, Loader, Notice, rewardLabel, Shell, SignInNotice, Title, useAction, useData } from "../ui.tsx";
 
 const tabs = [["overview", "/payments", "Overview"], ["earnings", "/earnings", "Earnings"], ["spending", "/payments/spending", "Study spending"]] as const;
 export const Amount = ({ value, sign = "" }: { value: string | null; sign?: string }) =>
@@ -37,7 +37,7 @@ function Movement({ href, icon, credit, title, text, value }: { href: string; ic
 }
 
 const Reward = ({ reward: r, paying }: { reward: EarningsData["rewards"][number]; paying: boolean }) => (
-  <Movement href={`/attempts/${r.attemptId}${r.kind === "follow_up" ? "/follow-up" : ""}`} credit={r.state === "received"} icon={r.state === "received" ? <ArrowDownLeft aria-hidden="true" /> : <Clock3 aria-hidden="true" />}
+  <Movement href={r.state === "in_review" ? `/earnings?review=${r.attemptId}&kind=${r.kind}` : `/attempts/${r.attemptId}${r.kind === "follow_up" ? "/follow-up" : ""}`} credit={r.state === "received"} icon={r.state === "received" ? <ArrowDownLeft aria-hidden="true" /> : <Clock3 aria-hidden="true" />}
     title={r.studyName} text={`${r.kind === "follow_up" ? "Follow-up" : "Test reward"} · ${!paying && r.state === "owed" ? "Accepted · Waiting for payment" : rewardLabel[r.state]}`} value={`${r.state === "received" ? "+" : ""}${ckb(r.amount)} CKB`} />
 );
 const Spent = ({ study: s }: { study: SpendingData["studies"][number] }) => (
@@ -79,9 +79,30 @@ export function Overview() {
   );
 }
 
-export function Earnings() {
+export function Earnings({ review, kind }: { review?: string; kind?: string }) {
   const { user } = useSession();
   const earnings = useData<EarningsData>("/me/earnings");
+  if (review && user) return (
+    <Shell section="payments" width="mini moneyPage">
+      <Back href="/earnings">Earnings</Back>
+      <Loader state={earnings}>{(e) => {
+        const reward = e.rewards.find(r => r.attemptId === review && r.kind === kind);
+        if (!reward || reward.state !== "in_review") return (
+          <><Title>Check your latest earnings</Title><Go href="/earnings">View earnings</Go></>
+        );
+        const follow = reward.kind === "follow_up";
+        return <>
+          <Title sub={reward.studyName + (follow ? " · Follow-up" : " · Test attempt")}>In review</Title>
+          <div className="card stack pad">
+            <Amount value={reward.amount} />
+            <p>{follow ? "The researcher is reviewing your reply. This reward hasn’t been added to your funds yet." : "The researcher will review your feedback. Your reward will be added to your payment balance once paid."}</p>
+            <Go href="/earnings">View earnings</Go>
+          </div>
+          <TestnetNote />
+        </>;
+      }}</Loader>
+    </Shell>
+  );
   return (
     <Hub tab="earnings">
       <Loader state={earnings}>{(e) => (

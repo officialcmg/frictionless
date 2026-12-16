@@ -2,91 +2,95 @@
 
 **Q1 remains open.** This is a snapshot of the local production builds with the in-progress study and payment code. The deployed site was not used. The approved V4 files were left unchanged.
 
-Chrome 159.0.8154.59 rendered all 71 references at 1440 × 980, 1097 × 828, 1024 × 980, 390 × 844 and 360 × 844 CSS pixels, at 1×. The audit captured 40 corresponding app states at those widths, including 13 combined states. Thirty designs have no reachable counterpart and one signing prompt remains unverified. The app captures include alternate presentations of the same route. None passed at all five widths.
+Chrome 159.0.8154.59 rendered all 71 references at 1440 × 980, 1097 × 828, 1024 × 980, 390 × 844 and 360 × 844 CSS pixels, at 1×. The audit compared 65 app presentations at each width, including shared and inline states. Six SDK prompts have reference images only. No captured screen matched all five widths. No horizontal document overflow was measured in the 325 app captures.
 
-## What to fix first
+## Owner-approved layout changes
 
-1. Restore the signed-in shell. V4 shows Payments and a profile avatar. The app shows Earnings and Sign out. The mobile header is 114 instead of 108 px at 390, moving the page below it. Match the header once before adjusting individual pages.
-2. Check capacity before participation and funding before publication. Screens 42, 51 and 53 affect whether a tester can receive an earned reward. Keep accurate fee calculations and separate acceptance from actual payment.
-3. Restore the study and reward layouts. Keep native editable inputs, focus behavior, assistive labels, upload privacy checks, consent and keyboard pinning. A drawn input becoming editable is expected. The dimensions and spacing still need verification.
-4. Resolve missing destinations and state screens. Signed-in account, payment management, paid follow-ups, report sharing and retests cannot be certified from a screenshot of another page.
+The current build supersedes V4 for the shared 82 px header, 30 px logo, 15 px menu, consistent side margins, full-width behavior above 1600 px and 700 px message cards. Keep the expanded sample report with the screen, pins, quote and suggested change. Screen 30 is the separate public report. Differences caused by these decisions are expected.
+
+## Remaining checks
+
+1. Screens 13 and 58 were corrected after these captures. Chrome verified each amount and unit on one line for both tester and owner at 360 and 390 px.
+2. Compare matching content and account names before explaining residual differences. Check the transient saving state on 09 and the zero-balance state on 70 separately.
+3. Review the inline payment flows. Screens 69 and 71 now have dedicated detail views. Keep editable fields, accessible controls and safety disclosures.
+4. Verify the six SDK prompts during authorized wallet operations. No live payments or wallet approvals were performed for this audit.
 
 ## Reading the evidence
 
 The five numbers are raw differing pixels in descending viewport width. Zero means the entire page matched. A dash means no capture. Differences include unequal page dimensions, varied text, randomized links, participant data and SDK backdrops. They are not counts of defects. Treat content differences separately and compare matching fixtures before signing off. The three SDK entry states use live SDK components with local fixture responses, while V4 embeds static images. No email or live transaction was sent.
 
-Seven browser journeys passed with a disposable database and isolated test wallets. Two additional runs checked the default study budget and recipient receipt path. The study fixtures use two testers and a separate Account recovery study. The payment tests use a simulated wallet. Extra captures included the finding editor, clarification reply, grant-free reward preparation, sender confirmation, paid earnings and saving state. A fresh page per width confirmed Home after resizing caused raster differences. The 360 px report overflow from the earlier build is fixed. Do not reproduce clipped controls or split words from V4.
+The browser journeys used a disposable database, local study data, simulated payments and injected error states. The retest uses two fixture reports. The public report comparison uses the shared link view. The marketing sample has a separate layout.
 
 | ID and reference | Classification | 1440 / 1097 / 1024 / 390 / 360 | Findings |
 |---|---|---|---|
-| [01 Home](design/index.html#home) | Mobile | 0 / 0 / 0 / 3 / 9243 | Desktop exact at all three widths on fresh loads. Three funnel pixels differ at 390. At 360 the app keeps the logo and actions on one line where V4 clips Sign in. Preserve legibility. |
-| [02 Email sign-in](design/index.html#login) | SDK | 3254133 / 1866948 / 1619541 / 946510 / 862631 | The real email field opens, takes focus and accepts typing. V4 uses a flattened SDK image over a different backdrop. Compare the live modal separately from the page behind it. |
-| [03 Confirmation code](design/index.html#otp) | SDK | 3230290 / 1831599 / 1596213 / 935385 / 855108 | The real six-digit input renders with a fixture email. The mock screenshot, email, backdrop and vertical position differ. |
-| [04 Incorrect code](design/index.html#wrong) | SDK | 3197847 / 1803027 / 1563191 / 924942 / 843906 | An intercepted invalid-code response shows the real error state. Message and modal positioning differ from the static image. |
-| [05 Verify account](design/index.html#identity) | Unverified | — | The app calls the SDK to sign the session challenge. The real signing prompt was not reached with an offline account. Do not count the V4 image as proof. |
-| [06 My studies](design/index.html#studies) | Layout | 570356 / 503799 / 394028 / 248142 / 255607 | The header and review summary differ. Closed replaces Completed. Match the status tabs and summary spacing. Row counts depend on the seeded studies. |
-| [07 First study](design/index.html#empty) | Layout | 16091 / 15804 / 15796 / 44626 / 43192 | The headline and card align on desktop. Restore See an example beside the primary button and link it to the sample report. |
-| [08 Create · Task](design/index.html#brief) | Controls | 329779 / 307616 / 304781 / 294247 / 270692 | Keep working fields, upload and privacy confirmation. At 1440 the single-line controls are 52 vs 50 px tall and the task box is 124 vs 98. The image card is 136.5 px taller. Match the default geometry and allow expansion for long text. |
-| [09 Create · Participants](design/index.html#audience) | Controls | 259623 / 253630 / 251152 / 277504 / 258560 | The device selector works. Two-column controls are 236 vs 241 px wide at 1440. Missing balance and readiness information shortens the budget. At 360 the transient Saving… header overflows by 1 px. Keep the computed fee. |
-| [10 Create · Review](design/index.html#publish) | Layout | 217385 / 198009 / 193025 / 70011 / 66838 | The summary starts 44.5 px lower on desktop. The budget lacks pre-launch availability and payment navigation. Keep the calculated cap and maximum. |
-| [11 Invite testers](design/index.html#invite) | Layout | 252277 / 326337 / 225602 / 188423 / 178069 | An added back link moves the title and share card down 60 px. Preserve working copy and link replacement while restoring the approved hierarchy. |
-| [12 Explore tests](design/index.html#browse) | Data | 293331 / 243124 / 227779 / 356195 / 332976 | The desktop heading and first card bounds align. One seeded test replaces multiple examples. Recheck with matching rows, devices and full states after correcting the shared header. |
-| [13 Study invitation](design/index.html#intro) | Layout | 455944 / 401943 / 369782 / 240885 / 235612 | Consent and the payment availability warning are inside the invitation. The first card is about 200 px taller on desktop. Keep the warning accurate. |
-| [14 Before you click](design/index.html#predict) | Controls | 114248 / 118402 / 115346 / 108367 / 97511 | The heading aligns. The app shows two steps instead of three, omits the device and changes the prompt. Preserve the editable prediction and save behavior. |
-| [15 I got stuck](design/index.html#stuck) | Controls | 724224 / 621291 / 589521 / 371126 / 337333 | The task link, keyboard guidance and radio controls shift the first answer card down about 251 px. Keep keyboard pin placement and fit instructions into the approved layout. |
-| [16 I finished](design/index.html#done) | Controls | 722861 / 619962 / 558759 / 371447 / 322102 | The same extra task and pin content shifts the finished path. Preserve optional pinning and the real outcome toggle. |
-| [17 Attempt received](design/index.html#sent) | Layout | 7351 / 7056 / 7051 / 30532 / 30078 | Copy and notice geometry align on desktop. The shared header and small icon differences remain. The mobile header moves the card down. |
-| [18 Paid follow-up](design/index.html#more) | Missing | — | No separate paid follow-up form was found. The clarification reply does not create a second paid task. |
-| [19 Reward received](design/index.html#earned) | Combined | 180526 / 171810 / 170538 / 93038 / 88094 | The received amount appears in a reward detail card. V4 has a separate receipt notice with the amount as the headline. |
-| [20 Findings](design/index.html#report) | Layout | 567616 / 432639 / 412468 / 266224 / 248539 | The report adds editable findings and counts. V4 has a share action and evidence and retest links. Preserve real authoring and restore the report hierarchy. |
-| [21 Responses](design/index.html#responses) | Layout | 442117 / 408458 / 330331 / 193879 / 180303 | The study back link shifts the title and roster down 60 px. Participants use numbers and lack V4 avatars. Keep identities private and match row structure. |
-| [22 Review evidence](design/index.html#review) | Layout | 196301 / 275973 / 205277 / 217027 / 193525 | The evidence columns start in the right place. The profile strip is missing and acceptance records a debt before payment. Keep that distinction clear. |
-| [23 Ask a follow-up](design/index.html#ask) | Missing | — | No researcher action for an optional separately paid question. Clarification is a different operation. |
-| [24 Confirm payment](design/index.html#pay) | Layout | 387500 / 328624 / 332961 / 339963 / 304504 | The approval dialog is 455 × 609 vs 455 × 584 on desktop and 354 × 532 vs 358 × 496 at 390. Retain exact live totals, keyboard dismissal and focus trapping. |
-| [25 Payment pending](design/index.html#pending) | Combined | 683130 / 592810 / 471365 / 386669 / 346449 | Payment progress is inline in the evidence page. V4 uses a dedicated checking notice. Keep the duplicate-send protection. |
-| [26 Payment receipt](design/index.html#paid) | Combined | 663642 / 553138 / 475556 / 370604 / 334466 | Recipient confirmation shows inline on the evidence page. The standalone receipt and its breakdown are absent. |
-| [27 No payment route](design/index.html#failed) | Combined | 669694 / 523215 / 454506 / 366601 / 327145 | The simulated no-route error appears inline. Restore the recovery notice and actions without initiating a retry. |
-| [28 Payouts](design/index.html#payments) | Layout | 587332 / 466447 / 430585 / 133269 / 127684 | The back link shifts the summary by 60 px. The roster uses View attempt and numbered rows. V4 includes direct receipt actions and a different summary. |
-| [29 Share report](design/index.html#share) | Missing | — | No permissioned findings link, public preview or disable-link dialog. Copying a study invitation is a different action. |
-| [30 Public report](design/index.html#public) | Mobile | 0 / 0 / 0 / 4990 / 4682 | Desktop exact at all three widths. Only header pixels differ at 390 and 360. The local narrow header now fits. Do not reintroduce the broken V4 wordmark. |
-| [31 Compare retest](design/index.html#retest) | Missing | — | No original versus revised comparison or retest destination. |
-| [32 Payments](design/index.html#balance) | Missing | — | No Payments overview, dual balances, activity list or payment tabs. Only Earnings is reachable. |
-| [33 Add funds](design/index.html#deposit) | Missing | — | No app deposit address or QR screen. |
-| [34 Prepare payments](design/index.html#prepare) | Missing | — | No channel preparation page with wallet contribution, reserve and fee breakdown. |
-| [35 Daily limit](design/index.html#limit) | Missing | — | No app path to invoke the SDK daily limit during setup. |
-| [36 Activate payments](design/index.html#funding) | Missing | — | No app path to the SDK funding confirmation. |
-| [37 Additional verification](design/index.html#code) | Missing | — | No setup flow to trigger additional payment verification. Email sign-in is separate. |
-| [38 Close channel](design/index.html#close) | Missing | — | No app path to the SDK channel close prompt. |
-| [39 Withdraw](design/index.html#withdraw) | Missing | — | No withdrawal destination and amount form. |
-| [40 Confirm withdrawal](design/index.html#send) | Missing | — | No withdrawal flow to trigger the SDK confirmation. |
-| [41 Account](design/index.html#profile) | Missing | — | Sign out replaces the account avatar. No account details or display name route. |
-| [42 No receiving capacity](design/index.html#blocked) | Combined | 241441 / 184277 / 180459 / 103653 / 93983 | A simulated capacity failure appears after acceptance in reward setup. V4 blocks entry before the tester does the work. This is a behavior gap. |
-| [43 Study full](design/index.html#expired) | Layout | 8378 / 8091 / 8070 / 29546 / 29156 | The title, body and Back to tests action are present. The shared header and body glyphs differ. Mobile content starts lower. |
-| [44 Request clarification](design/index.html#clarify) | Combined | 994231 / 796105 / 644799 / 451552 / 405115 | The clarification textarea opens inline in evidence review instead of the dedicated narrow form. Keep the original evidence accessible. |
-| [45 Waiting for responses](design/index.html#waiting) | Combined | 639875 / 493571 / 460506 / 199144 / 185261 | The waiting notice is nested under the study heading and tabs. It is 1280 vs 700 px wide on desktop and begins about 281 px lower. |
-| [46 Reserve failed](design/index.html#reserve) | Missing | — | No channel reserve failure or recovery view. |
-| [47 Opening channel](design/index.html#opening) | Missing | — | No opening-channel progress view. |
-| [48 Lost connection](design/index.html#offline) | Combined | 1235555 / 1099526 / 971929 / 552716 / 500621 | Submission failure leaves the editable form and an inline error. V4 uses a dedicated saved-draft notice. Reload preserved the draft. |
-| [49 Expired invoice](design/index.html#retry) | Missing | — | No distinct expired-invoice page. The payment state machine can require another invoice, but the UI lacks this explanation. |
-| [50 Approval cancelled](design/index.html#decline) | Combined | 674223 / 528444 / 461096 / 369010 / 331256 | Cancel and Escape leave the payment unsent and show inline copy. The separate cancellation notice is absent. |
-| [51 Study consent](design/index.html#consent) | Combined | 588106 / 565412 / 490424 / 267454 / 276875 | Agreement checkboxes work on the invitation. There is no pre-task capacity check or dedicated readiness summary. Never show readiness until verified. |
-| [52 Follow-up received](design/index.html#received) | Missing | — | No paid follow-up acknowledgement. The clarification reply is unpaid and returns to the standard submission screen. |
-| [53 Insufficient funds](design/index.html#insufficient) | Missing | — | No launch-time insufficient-funds view or working balance link. |
-| [54 Withdrawal pending](design/index.html#confirmed) | Missing | — | No withdrawal progress or confirmation page. |
-| [55 Confirm receipt](design/index.html#reconcile) | Layout | 201221 / 193707 / 192493 / 103038 / 96826 | The tester can check the balance, but the expected amount, invoice suffix and invoice status are not grouped as in V4. Keep the verification step. |
-| [56 Account recovery · Responses](design/index.html#recovery) | Combined | 640503 / 494515 / 461460 / 189949 / 173049 | The Account recovery study uses the same full-width nested waiting layout as 45. The approved narrow waiting card is absent. |
-| [57 Account recovery · Invite](design/index.html#recoveryInvite) | Layout | 345802 / 461568 / 320760 / 267670 / 251496 | The generic published-study invitation replaces the compact returning-study share card. The title starts 50 px lower at 1440. |
-| [58 Account recovery · Preview](design/index.html#recoveryPreview) | Layout | 255937 / 247499 / 246663 / 188964 / 208420 | Owner preview uses the general invitation with an owner warning and lacks the V4 back link. Keep self-participation disabled. |
-| [59 Earnings](design/index.html#earnings) | Layout | 186879 / 229311 / 182518 / 188695 / 177479 | Earnings is a standalone page rather than a tab in Payments. Desktop summary width matches, but the page title, tabs and list hierarchy differ. |
-| [60 Study spending](design/index.html#spending) | Missing | — | No cross-study spending tab. The single-study payout list is separate. |
-| [61 Manage payments](design/index.html#manage) | Missing | — | No payment capacity management view. |
-| [62 Move to wallet](design/index.html#returnFunds) | Missing | — | No return-to-wallet review page. |
-| [63 Transfer pending](design/index.html#closing) | Missing | — | No pending channel settlement page. |
-| [64 Reward details](design/index.html#rewardDetail) | Combined | 145609 / 140202 / 138239 / 66028 / 62562 | Opening a received reward returns to the attempt card. The amount is present, but the dedicated reference, destination rows and earnings action are absent. |
-| [65 Edit display name](design/index.html#editName) | Missing | — | No editable display name dialog. |
-| [66 How balances work](design/index.html#safety) | Missing | — | No explanation of the two balances and reserves. |
-| [67 Funds received](design/index.html#receivedFunds) | Missing | — | No deposit confirmation screen. |
-| [68 Payments ready](design/index.html#readyFunds) | Missing | — | No payment setup completion screen. |
-| [69 Reward in review](design/index.html#reviewing) | Missing | — | No separately paid follow-up under review in Earnings. |
-| [70 Payments · New account](design/index.html#starter) | Missing | — | No new-account Payments overview. |
-| [71 First payment · In review](design/index.html#attemptReview) | Combined | 165029 / 141497 / 141207 / 93006 / 80834 | Clicking the in-review reward repeats Feedback sent. V4 gives the amount, status and an Earnings return path in a dedicated view. |
+| [01 Home](design/index.html#home) | Layout | 774150 / 733733 / 699878 / 249866 / 234117 | The home page has revised margins and navigation. Compare the hero and sections below it independently. Keep the logo intact at 360. |
+| [02 Email sign-in](design/index.html#login) | SDK | 3250005 / 1890853 / 1646823 / 945557 / 861581 | Real email dialog over the current home page. The reference uses a captured SDK image. |
+| [03 Confirmation code](design/index.html#otp) | SDK | 3226320 / 1855373 / 1623516 / 934386 / 853979 | Local code-entry fixture. The dialog backdrop and email text differ. |
+| [04 Incorrect code](design/index.html#wrong) | SDK | 3194011 / 1826550 / 1590563 / 923972 / 842858 | Local invalid-code fixture. Check the SDK error and the surrounding page separately. |
+| [05 Verify account](design/index.html#identity) | Unverified | — | Wallet identity approval was not captured. |
+| [06 My studies](design/index.html#studies) | Data | 570931 / 497176 / 387404 / 234748 / 239297 | Account avatar and study rows depend on the signed-in fixture. Match status filters and row spacing with identical data. |
+| [07 First study](design/index.html#empty) | Layout | 7750 / 262 / 259 / 3146 / 3128 | The recommended starting task is present. Compare the empty-state card and avatar. |
+| [08 Create · Task](design/index.html#brief) | Controls | 324654 / 298604 / 291267 / 263409 / 241358 | Real upload, validation, privacy acknowledgement and editable fields change the form height. |
+| [09 Create · Participants](design/index.html#audience) | Controls | 252561 / 244309 / 241365 / 287622 / 268087 | Reward controls are editable. The fee estimate changes the total. Check autosave separately at 360. |
+| [10 Create · Review](design/index.html#publish) | Layout | 263241 / 233672 / 227331 / 98425 / 93414 | Review includes the calculated budget and a disclosure about approval before sending. |
+| [11 Invite testers](design/index.html#invite) | Data | 59061 / 109715 / 51568 / 101148 / 94101 | Published link and access mode are generated. Compare invitation actions and card size. |
+| [12 Explore tests](design/index.html#browse) | Data | 292807 / 235324 / 219995 / 340863 / 317467 | Available studies and counts differ. Check each tile with equal content. |
+| [13 Study invitation](design/index.html#intro) | Layout | 505137 / 436041 / 402218 / 218050 / 207585 | The invitation shows actual eligibility and payout availability. |
+| [14 Before you click](design/index.html#predict) | Controls | 117401 / 117558 / 114523 / 109519 / 98610 | Real prediction field and form actions replace the drawn controls. |
+| [15 I got stuck](design/index.html#stuck) | Controls | 712617 / 609812 / 579073 / 352527 / 345358 | Interactive pin, description and explanation fields affect the evidence layout. |
+| [16 I finished](design/index.html#done) | Controls | 727454 / 620216 / 558961 / 372209 / 323201 | Finished path uses the editable evidence form and optional pin. |
+| [17 Attempt received](design/index.html#sent) | Layout | 7701 / 214 / 213 / 3090 / 3072 | Submission notice links to earnings. Do not show a settled reward before confirmation. |
+| [18 Paid follow-up](design/index.html#more) | Controls | 140905 / 123271 / 119915 / 125170 / 112758 | Optional follow-up uses the saved question and an editable reply. |
+| [19 Reward received](design/index.html#earned) | Combined | 164252 / 146397 / 145881 / 82231 / 77623 | The settled reward opens the earnings detail view, also used for 64. |
+| [20 Findings](design/index.html#report) | Data | 594075 / 444351 / 421514 / 320195 / 295790 | The report uses two participants, with editable findings and sharing controls. |
+| [21 Responses](design/index.html#responses) | Data | 447972 / 407072 / 328993 / 172911 / 163110 | Responses use numbered participants and actual outcomes. |
+| [22 Review evidence](design/index.html#review) | Layout | 254960 / 329359 / 254245 / 206718 / 185672 | Review shows saved evidence and the participant’s prediction with review actions. |
+| [23 Ask a follow-up](design/index.html#ask) | Controls | 204086 / 43429 / 41943 / 29554 / 28745 | Editable follow-up question and reward terms depend on the selected participant. |
+| [24 Confirm payment](design/index.html#pay) | Combined | 481637 / 370254 / 363350 / 339331 / 303772 | Payment approval appears in the evidence review. Compare the amount, fee and action placement. |
+| [25 Payment pending](design/index.html#pending) | Combined | 688653 / 594999 / 470074 / 379627 / 339246 | Pending status stays in the response while the app waits for confirmation. |
+| [26 Payment receipt](design/index.html#paid) | Combined | 695920 / 636485 / 498858 / 387927 / 349729 | The receipt appears in the reviewed response. |
+| [27 No payment route](design/index.html#failed) | Combined | 675296 / 527379 / 453220 / 359174 / 320307 | Failed route is presented inline. Recovery actions depend on the payment state. |
+| [28 Payouts](design/index.html#payments) | Data | 769554 / 543215 / 487812 / 137424 / 131147 | Study payouts reflect the fixture’s actual number of accepted attempts. |
+| [29 Share report](design/index.html#share) | Layout | 1186247 / 1005304 / 879419 / 618696 / 557354 | Compare the share dialog over the live report, including copy and disable actions. |
+| [30 Public report](design/index.html#public) | Data | 259522 / 85853 / 82217 / 123115 / 165137 | Actual shared report with one response. The expanded marketing sample is a different page. |
+| [31 Compare retest](design/index.html#retest) | Layout | 37303 / 125085 / 29513 / 144802 / 56750 | Comparison uses matching findings from two studies. The app adds a change action and reports sample sizes. |
+| [32 Payments](design/index.html#balance) | Data | 201337 / 285163 / 158579 / 102987 / 95913 | Payment overview uses simulated balances and recorded activity. |
+| [33 Add funds](design/index.html#deposit) | Controls | 139326 / 164114 / 128724 / 120350 / 113622 | The deposit QR and address are fixture values. Compare placement and copy action. |
+| [34 Prepare payments](design/index.html#prepare) | Controls | 87103 / 115830 / 79060 / 76942 / 72491 | Payment setup uses wallet-derived amounts and reserve information. |
+| [35 Daily limit](design/index.html#limit) | Unverified | — | SDK limit approval was not captured. |
+| [36 Activate payments](design/index.html#funding) | Unverified | — | SDK funding approval was not captured. |
+| [37 Additional verification](design/index.html#code) | Unverified | — | SDK verification-code prompt for funding was not captured. |
+| [38 Close channel](design/index.html#close) | Unverified | — | SDK close approval was not captured. |
+| [39 Withdraw](design/index.html#withdraw) | Controls | 84882 / 81810 / 79027 / 64447 / 56185 | Withdrawal uses real amount and address controls with validation. |
+| [40 Confirm withdrawal](design/index.html#send) | Unverified | — | SDK withdrawal approval was not captured. |
+| [41 Account](design/index.html#profile) | Data | 14272 / 6207 / 6192 / 19564 / 18424 | An unnamed account shows Add a name and an avatar placeholder. |
+| [42 No receiving capacity](design/index.html#blocked) | Layout | 7686 / 198 / 194 / 3071 / 3053 | Insufficient receiving capacity is simulated. No channel was opened. |
+| [43 Study full](design/index.html#expired) | Layout | 8728 / 1249 / 1231 / 3985 / 3964 | Full-study notice includes a way back to available tests. |
+| [44 Request clarification](design/index.html#clarify) | Combined | 997405 / 793481 / 642675 / 446264 / 399569 | Clarification is part of the review page. Check the explanation input and actions. |
+| [45 Waiting for responses](design/index.html#waiting) | Layout | 133018 / 117397 / 116041 / 62316 / 59739 | The empty study includes navigation and close controls. This fixture has two places. |
+| [46 Reserve failed](design/index.html#reserve) | Layout | 72803 / 55278 / 53112 / 33017 / 32416 | Simulated reserve failure after channel creation. Check action placement and guidance. |
+| [47 Opening channel](design/index.html#opening) | Layout | 41844 / 24379 / 21932 / 41614 / 15616 | Simulated opening shows the pending notice. |
+| [48 Lost connection](design/index.html#offline) | Combined | 1240166 / 1100569 / 972933 / 567327 / 514216 | Connection loss is shown with the current attempt and its saved input. |
+| [49 Expired invoice](design/index.html#retry) | Combined | 703540 / 669387 / 575415 / 405348 / 370659 | An expired invoice appears inside review. Only the tester is offered a replacement. |
+| [50 Approval cancelled](design/index.html#decline) | Combined | 680098 / 533456 / 460643 / 361501 / 324369 | Cancelled approval returns to the response with payment actions. |
+| [51 Study consent](design/index.html#consent) | Layout | 137486 / 129335 / 129240 / 75173 / 71315 | Simulated receive-readiness check and consent before the attempt. |
+| [52 Follow-up received](design/index.html#received) | Layout | 13676 / 6193 / 6185 / 8007 / 8231 | The reply notice distinguishes the original reward from the follow-up. |
+| [53 Insufficient funds](design/index.html#insufficient) | Layout | 16293 / 8849 / 8802 / 10319 / 25778 | The shortfall notice uses the computed deficit and links to editing and balances. |
+| [54 Withdrawal pending](design/index.html#confirmed) | Layout | 44909 / 26639 / 24364 / 16888 / 16832 | Withdrawal confirmation is pending in the simulated wallet. |
+| [55 Confirm receipt](design/index.html#reconcile) | Combined | 183920 / 168567 / 167804 / 94601 / 89272 | The recipient confirms receipt from the earnings detail view. |
+| [56 Account recovery · Responses](design/index.html#recovery) | Layout | 134713 / 119124 / 117736 / 55590 / 47706 | Account recovery shows the empty response state with navigation and owner actions. |
+| [57 Account recovery · Invite](design/index.html#recoveryInvite) | Data | 252324 / 344436 / 238874 / 242960 / 226595 | Unlisted invitation uses a generated link and its actual access rules. |
+| [58 Account recovery · Preview](design/index.html#recoveryPreview) | Data | 271291 / 282222 / 256146 / 197433 / 208659 | Preview uses the saved task, duration and device. |
+| [59 Earnings](design/index.html#earnings) | Data | 114229 / 150614 / 106455 / 178890 / 166807 | Earnings list uses actual fixture rewards and outstanding questions. |
+| [60 Study spending](design/index.html#spending) | Data | 165499 / 158064 / 157376 / 62801 / 64679 | Spending totals depend on recorded rewards in the test study. |
+| [61 Manage payments](design/index.html#manage) | Data | 35844 / 28357 / 28353 / 16736 / 15582 | Management uses the simulated channel’s capacity and reserve. |
+| [62 Move to wallet](design/index.html#returnFunds) | Controls | 27399 / 19908 / 19208 / 14621 / 14037 | Returning funds includes channel closure details and confirmation. |
+| [63 Transfer pending](design/index.html#closing) | Layout | 97938 / 26646 / 24121 / 17238 / 17138 | Simulated closure displays a transfer-pending notice. |
+| [64 Reward details](design/index.html#rewardDetail) | Combined | 117774 / 107815 / 107690 / 52351 / 49772 | Settled reward detail is also the receipt shown for 19. |
+| [65 Edit display name](design/index.html#editName) | Controls | 344794 / 308832 / 317531 / 223736 / 208627 | Name editor starts empty for this fixture, with a live input and save action. |
+| [66 How balances work](design/index.html#safety) | Layout | 67166 / 130943 / 59664 / 82702 / 55523 | Compare the explanations for wallet funds, payment balance and receiving. |
+| [67 Funds received](design/index.html#receivedFunds) | Data | 35167 / 19622 / 17914 / 12257 / 12368 | Simulated deposit confirmation uses the updated wallet balance. |
+| [68 Payments ready](design/index.html#readyFunds) | Data | 61061 / 46199 / 44630 / 27229 / 26478 | Simulated readiness shows the available payment balance. |
+| [69 Reward in review](design/index.html#reviewing) | Data | 9857 / 2361 / 2366 / 4879 / 4817 | The dedicated follow-up view shows the pending amount and links back to Earnings. The fixture uses a different study name. |
+| [70 Payments · New account](design/index.html#starter) | Data | 20457 / 12069 / 11803 / 14066 / 57473 | The activity list is empty. The simulated wallet has funds, so zero-balance rendering is unverified. |
+| [71 First payment · In review](design/index.html#attemptReview) | Layout | 7685 / 195 / 194 / 3080 / 3064 | The pending test attempt opens its own detail with the amount, explanation and return link. |

@@ -1,3 +1,4 @@
+import { registerRetests, checkRetestEligibility } from "./retest.ts";
 import { createHash, createHmac } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import sharp, { type OutputInfo } from "sharp";
@@ -15,6 +16,7 @@ const shannons = (ckb: number) => (BigInt(ckb) * SHANNONS_PER_CKB).toString();
 const tokenHash = (token: string) => createHash("sha256").update(token).digest();
 
 export function registerStudies(app: FastifyInstance, pool: Pool, requireUser: RequireUser, linkSecret: string): void {
+  registerRetests(app, pool, requireUser, MAX_STUDIES);
   // Links can be shown again later without storing them: each is made from its invite's ID and a server secret.
   const inviteToken = (id: string) => createHmac("sha256", linkSecret).update(`invite:${id}`).digest("base64url");
 
@@ -277,6 +279,7 @@ export function registerStudies(app: FastifyInstance, pool: Pool, requireUser: R
     const userId = await requireUser(request);
     const study = await openStudy((request.params as { ref: string }).ref, userId);
     parse(claimRequest, request.body);
+    await checkRetestEligibility(pool, study.version_id, userId);
     const result = await claimSlot(pool, study.version_id, userId);
     if (result.ok) return { attemptId: result.attemptId };
     throw new HttpError(409, result.reason, {

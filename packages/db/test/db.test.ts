@@ -12,7 +12,7 @@ test("concurrent migrations on an empty database apply once", async () => {
   const fresh = await testDatabase();
   try {
     const runs = await Promise.all([migrate(fresh.pool), migrate(fresh.pool), migrate(fresh.pool)]);
-    assert.deepEqual(runs.flat(), ["001_foundation.sql", "002_studies.sql", "003_study_flow.sql", "004_display_names.sql", "005_report_links.sql"]);
+    assert.deepEqual(runs.flat(), ["001_foundation.sql", "002_studies.sql", "003_study_flow.sql", "004_display_names.sql", "005_report_links.sql", "006_retests.sql"]);
     await fresh.pool.query("update schema_migrations set checksum = 'edited'");
     await assert.rejects(migrate(fresh.pool), /changed after it was applied/);
   } finally { await fresh.drop(); }

@@ -189,6 +189,14 @@ test("a paid follow-up, from question to reward, then a shared report", async ({
   await tester.getByRole("button", { name: "Send reply" }).click();
   await expect(tester.getByRole("heading", { name: "Thanks for explaining." })).toBeVisible();
   await shot(tester, "f4-thanks");
+  const replyUrl = tester.url();
+  await tester.goto("/earnings");
+  await tester.getByText("Follow-up · In review").click();
+  await expect(tester.getByRole("heading", { name: "In review" })).toBeVisible();
+  await expect(tester.locator(".amt")).toHaveText("100 CKB");
+  await tester.getByRole("link", { name: "View earnings" }).click();
+  await expect(tester.getByText("Follow-up · In review")).toBeVisible();
+  await tester.goto(replyUrl);
   await owner.reload();
   await owner.getByRole("button", { name: "Accept reply · 100 test CKB" }).click();
   await expect(owner.getByText("Waiting for Participant 1")).toBeVisible();
@@ -291,4 +299,57 @@ test("a tester without room to receive is stopped before doing any work", async 
   await expect(blocked.getByRole("heading", { name: "We can’t deliver your reward yet." })).toBeVisible();
   await shot(blocked, "r2-blocked");
   expect((await call(blocked, `/api${link}`)).data.attempt).toBeNull();
+});
+
+test("an expired unsent invoice cannot be paid and only the tester can renew it", async ({ browser }) => {
+  const { owner, tester } = await accepted(browser);
+  await ready(tester);
+  for (const page of [owner, tester]) {
+    await page.route("**/api/rewards/*", async route => {
+      const response = await route.fetch();
+      const data = await response.json();
+      expect(data.paymentHash).toBeTruthy();
+      await route.fulfill({ response, json: { ...data, state: "needs_invoice", invoice: null } });
+    });
+    await page.reload();
+    await expect(page.getByText("Invoice expired")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Pay 300 test CKB" })).toHaveCount(0);
+  }
+  await expect(owner.getByRole("button", { name: "Check for a new invoice" })).toBeVisible();
+  await expect(owner.getByRole("button", { name: "Create new invoice" })).toHaveCount(0);
+  await tester.unroute("**/api/rewards/*");
+  await tester.getByRole("button", { name: "Create new invoice" }).click();
+  await expect(tester.getByText("Ready to be paid")).toBeVisible();
+});
+
+test("a short payment balance keeps the study in drafts", async ({ browser }) => {
+  const { viewport, isMobile, hasTouch, userAgent, baseURL } = test.info().project.use;
+  const owner = await person(browser, { viewport, isMobile, hasTouch, userAgent, baseURL });
+  await owner.goto("/studies");
+  await owner.getByRole("button", { name: "Create your first study" }).click();
+  await owner.getByLabel("Study name").fill("First payment");
+  await owner.getByLabel("Product", { exact: true }).fill("CKB Keyway");
+  await owner.getByLabel("Task for participants").fill("Prepare a payment and stop before signing.");
+  await owner.getByLabel("I’ve removed personal details").check();
+  await owner.getByLabel("Reference image").setInputFiles("docs/design/assets/funding.png");
+  await expect(owner.getByAltText("Your reference screenshot")).toBeVisible();
+  await owner.getByRole("button", { name: "Choose participants" }).click();
+  await owner.getByRole("button", { name: "Review study" }).click();
+  await owner.getByRole("button", { name: "Publish study" }).click();
+  await expect(owner.getByRole("heading", { name: "You need more payment capacity." })).toBeVisible();
+  expect((await call(owner, "/api/studies")).data[0].status).toBe("draft");
+  await owner.getByRole("link", { name: "Edit study" }).click();
+  await expect(owner.getByLabel("Participants")).toHaveValue("5");
+  let reads = 0;
+  owner.on("request", request => {
+    if (request.method() === "POST" && request.url() === LEDGER + "/room") reads++;
+  });
+  await owner.getByLabel("Participants").fill("2");
+  await owner.getByRole("button", { name: "Check my payment balance" }).click();
+  await expect(owner.getByText("Budget covered")).toBeVisible();
+  await owner.getByRole("button", { name: "Review study" }).click();
+  await expect(owner.getByText("Available before launch")).toBeVisible();
+  await owner.getByRole("button", { name: "Publish study" }).click();
+  await expect(owner.getByRole("heading", { name: "Invite your first testers." })).toBeVisible();
+  expect(reads).toBe(1);
 });

@@ -1,13 +1,13 @@
 "use client";
 
-import { ArrowRight, MousePointer2, Upload, X } from "lucide-react";
+import { ArrowRight, MousePointer2, Upload, Wallet, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { budget, draftProblems, SHANNONS_PER_CKB, type DraftProblems, type Study, type StudyDraft } from "@frictionless/contracts";
 import { api, messageOf } from "../api.ts";
 import { useSession } from "../session.tsx";
-import { ckb, deviceName, ErrorText, FocusShell, Line, Loader, Row, Shell, Steps, Symbol, TestnetNote, TextField, useAction, useData } from "../ui.tsx";
+import { ckb, deviceName, ErrorText, FocusShell, Line, Loader, Notice, Row, Shell, Steps, Symbol, TestnetNote, TextField, useAction, useData } from "../ui.tsx";
 
 const whole = (n: number) => n.toLocaleString("en-US");
 const stepFields: (keyof StudyDraft)[][] = [["name", "product", "targetUrl", "task", "learningGoal", "imageId"], ["access", "slots", "device", "experience", "minutes", "reward", "followUpReward", "followUpLimit"]];
@@ -75,6 +75,27 @@ function Editor({ study, step }: { study: Study; step: number }) {
   const { draft, change, flush, status, problem, revision } = useDraft(study);
   const router = useRouter();
   const { busy, error, run } = useAction();
+  const { user, connect, cancelConnect } = useSession();
+  const checkId = useRef(0);
+  useEffect(() => () => { checkId.current++; }, [step]);
+  const [checking, setChecking] = useState(false);
+  const [balance, setBalance] = useState<bigint | null>(null);
+  // Share a recent snapshot between the budget and review steps of this draft.
+  useEffect(() => {
+    if (balance === null) return;
+    const timer = setTimeout(() => setBalance(null), 60_000);
+    return () => clearTimeout(timer);
+  }, [balance]);
+  const checkBalance = async (current: number) => {
+    setChecking(true);
+    try {
+      const { canSend } = await (await connect()).balances();
+      if (current !== checkId.current) return null;
+      setBalance(canSend);
+      return canSend;
+    } finally { setChecking(false); }
+  };
+  const [shortfall, setShortfall] = useState<bigint | null>(null);
   const [tried, setTried] = useState(0);
   const problems = draftProblems(draft);
   const shown: DraftProblems = tried >= step ? problems : {};
@@ -83,14 +104,36 @@ function Editor({ study, step }: { study: Study; step: number }) {
   const base = `/studies/${study.id}/edit?step=`;
 
   const next = () => run(async () => {
+    const current = ++checkId.current;
     setTried(step);
     if (blocked) return;
     await flush();
+    if (current !== checkId.current) return;
     if (step < 3) return router.push(base + (step + 1));
+    // A snapshot, not a reservation or approval to send funds.
+    if (user?.payments) {
+      const available = balance ?? await checkBalance(current);
+      if (available === null || current !== checkId.current) return;
+      const needed = BigInt(budget(draft).total) * SHANNONS_PER_CKB;
+      if (available < needed) {
+        setBalance(null);
+        return setShortfall(needed - available);
+      }
+    }
     await api(`/studies/${study.id}/publish`, { revision: revision.current });
     router.push(`/studies/${study.id}/invite`);
   });
   const leave = () => run(async () => { await flush(); router.push("/studies"); });
+
+  if (shortfall !== null && step === 3) return (
+    <Shell section="payments" width="mini">
+      <Notice label="Funding required" title="You need more payment capacity." icon={Wallet}
+        text={`This study needs ${whole(budget(draft).total)} test CKB including fees. You’re short by ${ckb(shortfall.toString())} CKB. Your draft is saved.`}>
+        <Link className="btn primary" href="/payments">Review balance</Link>
+        <Link className="btn" href={base + 2} onClick={() => setShortfall(null)}>Edit study</Link>
+      </Notice>
+    </Shell>
+  );
 
   const [heading, text, action] = ([
     ["Give them one task.", "Describe their goal without giving away the steps.", "Choose participants"],
@@ -102,7 +145,7 @@ function Editor({ study, step }: { study: Study; step: number }) {
     <FocusShell title="Create a study" exit={
       <div className="accountBar">
         <small role="status">{{ saved: "Saved", saving: "Saving…", failed: "Not saved" }[status]}</small>
-        <button className="btn ghost flushRight" onClick={leave}>Save &amp; exit<X aria-hidden="true" /></button>
+        <button className="btn ghost flushRight" disabled={busy} onClick={leave}>Save &amp; exit<X aria-hidden="true" /></button>
       </div>}>
       <main className="main slim">
         <Steps step={step} title={heading} text={text} />
@@ -116,11 +159,12 @@ function Editor({ study, step }: { study: Study; step: number }) {
             {step < 3 && tried >= step && blocked && <span className="error" role="alert">Check the highlighted answers before you continue.</span>}
             <ErrorText>{error || problem}</ErrorText>
             <div className="between">
-              <Link className="btn ghost flushLeft" href={step === 1 ? "/studies" : base + (step - 1)}>Back</Link>
-              <button className="btn primary" onClick={next} disabled={busy || (step === 3 && blocked)}>{busy ? "Saving…" : action}<ArrowRight aria-hidden="true" /></button>
+              {checking ? <button className="btn ghost" onClick={() => { checkId.current++; cancelConnect(); }}>Cancel</button> : <Link className="btn ghost flushLeft" href={step === 1 ? "/studies" : base + (step - 1)}>Back</Link>}
+              <button className="btn primary" onClick={next} disabled={busy || (step === 3 && blocked)}>{checking ? "Checking balance…" : busy ? "Saving…" : action}<ArrowRight aria-hidden="true" /></button>
             </div>
           </div>
-          {step === 1 ? <Screenshot studyId={study.id} draft={draft} change={change} error={shown.imageId} /> : <BudgetCard draft={draft} />}
+          {step === 1 ? <Screenshot studyId={study.id} draft={draft} change={change} error={shown.imageId} /> : <BudgetCard draft={draft} balance={balance} busy={busy}
+            check={() => run(async () => { await checkBalance(++checkId.current); })} />}
         </div>
       </main>
     </FocusShell>
@@ -219,10 +263,10 @@ function Audience({ draft, change, problems }: Part) {
   );
 }
 
-function BudgetCard({ draft }: { draft: StudyDraft }) {
-  const { user, connect, cancelConnect } = useSession();
-  const { busy, error, run } = useAction();
-  const [balance, setBalance] = useState<bigint | null>(null);
+function BudgetCard({ draft, balance, busy, check }: {
+  draft: StudyDraft; balance: bigint | null; busy: boolean; check: () => void;
+}) {
+  const { user } = useSession();
   const { attempts, followUps, fees, total } = budget(draft);
   const problems = draftProblems(draft);
   const short = balance === null ? 0n : BigInt(total) * SHANNONS_PER_CKB - balance;
@@ -236,10 +280,8 @@ function BudgetCard({ draft }: { draft: StudyDraft }) {
       <Line />
       <Row label="Maximum spend">{whole(total)} CKB</Row>
       {user?.payments && (balance === null
-        ? <button className="btn" disabled={busy} onClick={() => run(async () => setBalance((await (await connect()).balances()).canSend))}>{busy ? "Opening your wallet…" : "Check my payment balance"}</button>
+        ? <button className="btn" disabled={busy} onClick={check}>Check my payment balance</button>
         : <Row label="Available before launch">{ckb(balance.toString())} CKB</Row>)}
-      {busy && <button className="btn ghost" onClick={cancelConnect}>Cancel</button>}
-      <ErrorText>{error}</ErrorText>
       {!issue && balance !== null && (short > 0n ? <><b className="problemText">Short by {ckb(short.toString())} CKB</b><Link className="link" href="/payments">View payment balances</Link></> : <span className="badge ok" style={{ alignSelf: "flex-start" }}>Budget covered</span>)}
       {issue ? <b className="problemText">{issue}</b> : <small>This is a limit, not a charge. You approve every payment, and its real fee, separately.</small>}
       <TestnetNote />

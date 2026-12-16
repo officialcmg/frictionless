@@ -106,7 +106,13 @@ function PayBody({ payment: p, reload }: { payment: Payment; reload: () => Promi
 
   return (
     <>
-      {p.state === "needs_invoice" && <><span className="badge"><Clock3 aria-hidden="true" />Waiting for {who}</span><p>You owe {amount} test CKB. {who} needs to open Earnings and get ready to be paid. You’ll be able to pay here after that.</p></>}
+      {p.state === "needs_invoice" && p.paymentHash && <>
+        <span className="badge warn"><Clock3 aria-hidden="true" />Invoice expired</span>
+        <h3>{who} needs a new invoice.</h3>
+        <p>The previous request expired before payment started. {who} can create a new one in Earnings without repeating the study.</p>
+        <button className="btn primary" disabled={busy} onClick={reload}>Check for a new invoice</button>
+      </>}
+      {p.state === "needs_invoice" && !p.paymentHash && <><span className="badge"><Clock3 aria-hidden="true" />Waiting for {who}</span><p>You owe {amount} test CKB. {who} needs to open Earnings and get ready to be paid. You’ll be able to pay here after that.</p></>}
       {p.state === "ready" && <><button className="btn primary" disabled={busy} onClick={pay}>{opening ? "Opening your wallet…" : busy ? "Checking the fee…" : `Pay ${amount} test CKB`}</button><p className="small">You’ll see the exact fee before anything is sent.</p></>}
       {p.state === "sending" && <><span className="badge warn"><Clock3 aria-hidden="true" />Checking payment…</span><p>We’re checking whether {who} received {amount} test CKB. You can leave this page safely. Don’t pay again.</p><button className="btn" disabled={busy} onClick={() => start(check)}>{busy ? "Checking…" : "Check status"}</button></>}
       {p.state === "sent" && <><span className="badge ok"><Check aria-hidden="true" />Sent</span><p>Your wallet says {amount} test CKB was sent. We’ll mark it paid when {who} confirms it arrived.</p></>}
@@ -160,7 +166,13 @@ function ReceiveBody({ payment: p, reload }: { payment: Payment; reload: () => P
 
   return (
     <>
-      {p.state === "needs_invoice" && <><p>Your attempt was accepted. Get ready to receive {amount} test CKB, then the researcher can pay you. You don’t need to add any money.</p><button className="btn primary" disabled={busy} onClick={prepare}>{label("Get ready to be paid")}</button></>}
+      {p.state === "needs_invoice" && p.paymentHash && <>
+        <span className="badge warn">Invoice expired</span>
+        <h3>Request your reward again.</h3>
+        <p>The previous request expired before payment started. You’re still owed {amount} test CKB.</p>
+        <button className="btn primary" disabled={busy} onClick={prepare}>{label("Create new invoice")}</button>
+      </>}
+      {p.state === "needs_invoice" && !p.paymentHash && <><p>Your attempt was accepted. Get ready to receive {amount} test CKB, then the researcher can pay you. You don’t need to add any money.</p><button className="btn primary" disabled={busy} onClick={prepare}>{label("Get ready to be paid")}</button></>}
       {p.state === "ready" && <><span className="badge ok"><Check aria-hidden="true" />Ready to be paid</span><p>The researcher can pay you within the next day. You can close this page.</p></>}
       {(p.state === "sending" || p.state === "sent") && <>
         <span className="badge warn"><Clock3 aria-hidden="true" />{p.state === "sent" ? "The researcher says it was sent" : "Payment on its way"}</span>

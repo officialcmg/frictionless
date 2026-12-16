@@ -28,6 +28,8 @@ async function look(page: Page, name: string, project: string) {
     // The narrowest phones we support.
     await page.setViewportSize({ width: 360, height: size.height });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), `${name} at 360`).toBeLessThanOrEqual(0);
+    // Amounts such as "300 test CKB" stay on one line.
+    expect(await page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".between > b")].filter((b) => /^[\d,.]+ (test )?CKB$/.test(b.innerText.trim()) && b.getClientRects().length + Math.round(b.offsetHeight / parseFloat(getComputedStyle(b).lineHeight)) > 2).map((b) => b.innerText)), `${name} amounts`).toEqual([]);
     await page.setViewportSize(size);
   }
   // The logo sits on the same left edge as everywhere else, including while creating a study or taking a test.
@@ -136,6 +138,11 @@ test("a researcher runs a study and two testers take part", async ({ browser }, 
   await maya.getByRole("link", { name: "View earnings" }).click();
   await expect(maya.getByText("Test reward · In review")).toBeVisible();
   await look(maya, "11-earnings", project.name);
+  await maya.getByText("Test reward · In review").click();
+  await expect(maya.getByRole("heading", { name: "In review" })).toBeVisible();
+  await expect(maya.locator(".amt")).toHaveText("300 CKB");
+  await maya.getByRole("link", { name: "View earnings" }).click();
+  await expect(maya.getByText("Test reward · In review")).toBeVisible();
 
   // Second tester finishes, without a pin. The study is then full.
   const eli = await person(browser, options);

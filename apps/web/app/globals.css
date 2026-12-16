@@ -125,3 +125,5 @@ p .link, .pinHelp { display: inline-flex; align-items: center; flex-wrap: wrap; 
 .tally { display: grid; grid-template-columns: 1fr 1fr; }
 .tally > div + div { padding-left: 24px; border-left: 1px solid var(--line); }
 @container (max-width: 850px) { .sampleBand { flex-direction: column; align-items: flex-start; padding: 26px 22px; } }
+/* Keep short values such as "300 test CKB" on one line and let the label wrap. Long ones still wrap. */
+.between > b { flex-shrink: 0; max-width: 65%; }
