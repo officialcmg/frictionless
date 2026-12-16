@@ -12,7 +12,6 @@ flowchart TB
   V --> A["Railway · TypeScript API"]
   B --> K["CKB Keyway · email, signer and hosted user nodes"]
   A --> DB[("Railway PostgreSQL")]
-  A --> O["Private object storage"]
   W["Railway · background worker"] --> DB
   W --> G["Restricted peer adapter"]
   G --> H["One persistent Fiber routing peer"]
@@ -26,7 +25,7 @@ flowchart TB
 | Vercel · apps/web | Next.js and React. Public pages, study editor, attempts and reports. Load wallet SDK on the client. Use a stable registered origin. Proxy /api/* to Railway using [external rewrites](https://vercel.com/docs/routing/rewrites). |
 | Railway · apps/api | Stateless TypeScript HTTP API, proposed Fastify. Own sessions, permissions, eligibility, budget enforcement, invitations, evidence metadata and receipts. Use secure host-only cookies, CSRF and origin checks. Test direct access to the Railway endpoint. A rewrite is not authentication. Return private, no-store for personalized data. |
 | Railway · PostgreSQL | Source of truth for application state and durable jobs. One transaction writes a state transition and its outbox job. Start with row locking and SKIP LOCKED, leases and idempotent retry. No Redis dependency. |
-| Railway · private bucket | Redacted reference images only. Short-lived upload and read URLs after authorization. Validate size, MIME, decoded image and metadata before making available. Avoid sending large images through the web proxy. |
+| Reference images · PostgreSQL | Changed 17 December 2026: redacted reference images are stored in the private database instead of a separate bucket. The API accepts PNG, JPEG or WebP up to 4 MB, decodes and re-encodes each one to WebP without metadata, and streams it only to the study owner and people holding a place. This keeps permission checks in one place for the pilot. Move to a private bucket if image volume grows. |
 | Railway · apps/worker | Poll queued setup tasks and authorized node observations, expire unused holds and flag ambiguous payments. Start as a separate process from the same backend code. Never hold the user’s SDK token, OTP or signing key. Never initiate a replacement payout on timeout. |
 | Fiber service | One identity, one writer, persistent state, separate testnet funds and restricted RPC. Keep the browser and public API away from raw node management. The peer forwards payments and contributes its own channel funds. It does not receive study budgets as deposits. |
 

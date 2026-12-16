@@ -32,3 +32,4 @@ export type VerifyRequest = {
 export type Me = { user: { id: string } | null };
 
 export type ErrorResponse = { error: { code: string; message: string } };
+export * from "./study.ts";

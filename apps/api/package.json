@@ -14,6 +14,7 @@
     "@frictionless/contracts": "0.0.0",
     "@frictionless/db": "0.0.0",
     "fastify": "5.12.10",
+    "sharp": "0.35.6",
     "zod": "4.6.7"
   }
 }

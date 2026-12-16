@@ -17,7 +17,7 @@ let app: FastifyInstance;
 before(async () => {
   db = await testDatabase();
   await migrate(db.pool);
-  app = buildApp({ webOrigin: origin, keywayAppId: "app_test", secureCookies: true }, db.pool);
+  app = buildApp({ webOrigin: origin, keywayAppId: "app_test", secureCookies: true, linkSecret: "x".repeat(32) }, db.pool);
 });
 after(async () => { await app.close(); await db.drop(); });
 
@@ -142,7 +142,7 @@ test("stores no raw tokens", async () => {
 });
 
 test("configuration refuses an insecure public origin", () => {
-  const env = { DATABASE_URL: "postgres://x", KEYWAY_APP_ID: "a" };
+  const env = { DATABASE_URL: "postgres://x", KEYWAY_APP_ID: "a", LINK_SECRET: "x".repeat(32) };
   assert.throws(() => readConfig({ ...env, WEB_ORIGIN: "http://frictionless.example" }), /https/);
   assert.throws(() => readConfig({ ...env, WEB_ORIGIN: "https://frictionless.example/app" }), /origin/);
   assert.equal(readConfig({ ...env, WEB_ORIGIN: "http://localhost:3000" }).secureCookies, false);

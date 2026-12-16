@@ -20,7 +20,7 @@ export default defineConfig({
     {
       command: "node packages/db/src/migrate-cli.ts && node apps/api/src/main.ts",
       url: `${api}/health`,
-      env: { DATABASE_URL: database, WEB_ORIGIN: web, KEYWAY_APP_ID: appId, PORT: "4100" },
+      env: { DATABASE_URL: database, WEB_ORIGIN: web, KEYWAY_APP_ID: appId, LINK_SECRET: "e2e-only-".repeat(5), PORT: "4100" },
     },
     {
       // The production build, not the dev server.

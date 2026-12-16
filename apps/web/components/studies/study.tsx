@@ -1,0 +1,254 @@
+"use client";
+
+import { ArrowLeft, ArrowUpRight, Check, Clock3, Share2, Users } from "lucide-react";
+import Link from "next/link";
+import { useState, type ReactNode } from "react";
+import type { Finding, Report, Response, ResponseDetail, Study } from "@frictionless/contracts";
+import { api } from "../api.ts";
+import { Capture } from "../capture.tsx";
+import { Back, ckb, deviceName, ErrorText, Go, Line, Loader, Notice, rewardLabel, Row, Shell, TestnetNote, TextField, Title, useAction, useData } from "../ui.tsx";
+
+const tabs = [["report", "", "Findings"], ["responses", "/responses", "Responses"], ["payouts", "/payouts", "Payouts"]] as const;
+const outcome = { finished: "Finished", stopped: "Got stuck" } as const;
+const avatar = (n: number) => <span className={`avatar av${n % 3}`} aria-hidden="true">{n}</span>;
+
+function Frame({ id, tab, children }: { id: string; tab: (typeof tabs)[number][0]; children: (study: Study) => ReactNode }) {
+  const study = useData<Study>(`/studies/${id}`);
+  const { busy, error, run } = useAction();
+  const [closing, setClosing] = useState(false);
+  return (
+    <Shell section="studies">
+      <Back href="/studies">My studies</Back>
+      <Loader state={study}>{(s) => s.status === "draft" ? <Go href={`/studies/${id}/edit`}>Finish this draft</Go> : (
+        <>
+          <div className="between wrap">
+            <Title sub={`${s.draft.product} · ${s.submitted} of ${s.draft.slots} attempts · ${deviceName[s.draft.device]}${s.status === "closed" ? " · Closed" : ""}`}>{s.draft.name}</Title>
+            {s.status === "open" && <div className="actions">
+              <Link className="btn" href={`/studies/${id}/invite`}>Invite testers<Share2 aria-hidden="true" /></Link>
+              <button className="btn ghost" onClick={() => setClosing(true)}>Close study</button>
+            </div>}
+          </div>
+          {closing && s.status === "open" && (
+            <div className="card stack pad">
+              <b>Close this study?</b>
+              <p>Nobody new can join, and you can’t reopen it. {s.inProgress > 0 && `${s.inProgress} ${s.inProgress === 1 ? "person is" : "people are"} taking part now and can still finish. `}You still owe rewards for every useful attempt.</p>
+              <div className="actions">
+                <button className="btn ink" disabled={busy} onClick={() => run(async () => { await api(`/studies/${id}/close`, {}); setClosing(false); await study.reload(); })}>Close study</button>
+                <button className="btn ghost" onClick={() => setClosing(false)}>Cancel</button>
+              </div>
+              <ErrorText>{error}</ErrorText>
+            </div>
+          )}
+          <nav className="tabs" aria-label="Study">
+            {tabs.map(([key, path, label]) => <Link key={key} href={`/studies/${id}${path}`} className={key === tab ? "active" : ""} aria-current={key === tab ? "page" : undefined}>{label}</Link>)}
+          </nav>
+          {s.submitted === 0 ? (
+            <Notice label={`0 of ${s.draft.slots} attempts`} title="Waiting for testers" icon={Users}
+              text={s.status === "open" ? "Your study is open. Review each response here as it arrives." : "This study closed before anyone took part."}>
+              {s.status === "open" && s.invitePath && <><Link className="btn primary" href={`/studies/${id}/invite`}>Invite testers</Link><Link className="btn" href={s.invitePath}>Preview test</Link></>}
+            </Notice>
+          ) : children(s)}
+        </>
+      )}</Loader>
+    </Shell>
+  );
+}
+
+export const Findings = ({ id }: { id: string }) => <Frame id={id} tab="report">{() => <ReportBody id={id} />}</Frame>;
+
+function ReportBody({ id }: { id: string }) {
+  const report = useData<Report>(`/studies/${id}/report`);
+  const responses = useData<Response[]>(`/studies/${id}/responses`);
+  const [editing, setEditing] = useState<string | "new" | null>(null);
+  return (
+    <Loader state={report}>{(r) => (
+      <div className="two">
+        <Capture imageId={r.imageId} pins={[...new Map(r.findings.flatMap((f) => f.attempts).map((a) => [a.id, a])).values()]
+          .flatMap((a) => (a.pin ? [{ pin: a.pin, label: a.number, href: `/studies/${id}/responses/${a.id}` }] : []))} />
+        <div className="stack">
+          <div className="card stack pad">
+            <Row label="Attempts received">{r.submitted}</Row>
+            <Row label="Finished">{r.finished} of {r.submitted}</Row>
+            <Row label="Got stuck">{r.stopped} of {r.submitted}</Row>
+            <small>Small samples describe these sessions only.</small>
+          </div>
+          {r.findings.map((f, i) => editing === f.id && responses.data
+            ? <FindingForm key={f.id} id={id} finding={f} responses={responses.data} done={async () => { setEditing(null); await report.reload(); }} />
+            : <FindingCard key={f.id} id={id} finding={f} index={i + 1} total={r.submitted} edit={() => setEditing(f.id)} />)}
+          {editing === "new" && responses.data
+            ? <FindingForm id={id} responses={responses.data} done={async () => { setEditing(null); await report.reload(); }} />
+            : <div className="stack tight">
+                {!r.findings.length && <p>Read the responses, then name each issue you see and link the attempts that show it.</p>}
+                <button className="btn primary" disabled={!responses.data} onClick={() => setEditing("new")}>Add a finding</button>
+              </div>}
+        </div>
+      </div>
+    )}</Loader>
+  );
+}
+
+function FindingCard({ id, finding: f, index, total, edit }: { id: string; finding: Finding; index: number; total: number; edit: () => void }) {
+  const first = f.attempts[0];
+  return (
+    <section className="card stack pad">
+      <div className="signal">{String(index).padStart(2, "0")} &nbsp; / &nbsp; Finding</div>
+      <h2>{f.attempts.length} of {total} {f.title}</h2>
+      {first && <><Line /><div className="quote prewrap">“{first.prediction}”</div><small>First impression · Participant {first.number}</small></>}
+      {f.suggestion && <><Line /><h3>What to try next</h3><p className="prewrap">{f.suggestion}</p></>}
+      <Line />
+      <div className="actions">
+        {f.attempts.map((a) => <Link key={a.id} className="link" href={`/studies/${id}/responses/${a.id}`}>Participant {a.number}<ArrowUpRight aria-hidden="true" /></Link>)}
+      </div>
+      <button className="btn" onClick={edit}>Edit finding</button>
+    </section>
+  );
+}
+
+function FindingForm({ id, finding, responses, done }: { id: string; finding?: Finding; responses: Response[]; done: () => Promise<void> }) {
+  const [title, setTitle] = useState(finding?.title ?? "");
+  const [suggestion, setSuggestion] = useState(finding?.suggestion ?? "");
+  const [chosen, setChosen] = useState(new Set(finding?.attempts.map((a) => a.id)));
+  const { busy, error, run } = useAction();
+  const path = `/studies/${id}/findings${finding ? `/${finding.id}` : ""}`;
+  return (
+    <section className="card stack pad">
+      <h3>{finding ? "Edit finding" : "New finding"}</h3>
+      <TextField label="What did they do?" value={title} onChange={setTitle} maxLength={200} placeholder="mistook funding for a fee." hint={`Reads as “${chosen.size} of ${responses.length} ${title || "mistook funding for a fee."}”`} />
+      <fieldset className="accessGroup">
+        <legend>Which attempts show this?</legend>
+        {responses.map((r) => (
+          <label className="check" key={r.id}>
+            <input type="checkbox" checked={chosen.has(r.id)} onChange={(e) => setChosen((old) => { const set = new Set(old); if (e.target.checked) set.add(r.id); else set.delete(r.id); return set; })} />
+            <span><b>Participant {r.number}</b> · {outcome[r.outcome]}<br /><small>{r.pinDescription}</small></span>
+          </label>
+        ))}
+      </fieldset>
+      <TextField label="What to try next · Optional" value={suggestion} onChange={setSuggestion} rows={3} maxLength={1000} />
+      <ErrorText>{error}</ErrorText>
+      <div className="actions">
+        <button className="btn primary" disabled={busy} onClick={() => run(async () => { await api(path, { title, suggestion, attemptIds: [...chosen] }, finding ? "PUT" : "POST"); await done(); })}>Save finding</button>
+        <button className="btn ghost" onClick={() => void done()}>Cancel</button>
+        {finding && <button className="btn ghost danger" disabled={busy} onClick={() => run(async () => { await api(path, {}, "DELETE"); await done(); })}>Delete</button>}
+      </div>
+    </section>
+  );
+}
+
+export const Responses = ({ id }: { id: string }) => <Frame id={id} tab="responses">{() => <Roster id={id} />}</Frame>;
+
+function Roster({ id }: { id: string }) {
+  const responses = useData<Response[]>(`/studies/${id}/responses`);
+  return (
+    <Loader state={responses}>{(all) => (
+      <div className="card">
+        {all.map((r) => (
+          <div className="entry" key={r.id}>
+            {avatar(r.number)}
+            <div className="grow stack tight"><h3>Participant {r.number}</h3><p>{outcome[r.outcome]} · {r.pinDescription}</p></div>
+            {r.rewardState === "in_review" && <span className="badge warn">Needs review</span>}
+            {r.rewardState === "needs_reply" && <span className="badge">Waiting for reply</span>}
+            <Link className="link" href={`/studies/${id}/responses/${r.id}`}>View attempt<ArrowUpRight aria-hidden="true" /></Link>
+          </div>
+        ))}
+      </div>
+    )}</Loader>
+  );
+}
+
+export const Payouts = ({ id }: { id: string }) => <Frame id={id} tab="payouts">{(study) => <PayoutBody id={id} reward={study.draft.reward} />}</Frame>;
+
+function PayoutBody({ id, reward }: { id: string; reward: number }) {
+  const responses = useData<Response[]>(`/studies/${id}/responses`);
+  const label = { in_review: "Awaiting your review", needs_reply: "Waiting for a reply", owed: "Accepted · Not paid yet", received: "Paid" } as const;
+  return (
+    <Loader state={responses}>{(all) => {
+      const sum = (...states: Response["rewardState"][]) => `${(all.filter((r) => states.includes(r.rewardState)).length * reward).toLocaleString("en-US")} test CKB`;
+      return (
+        <>
+          <div className="card stack pad">
+            <Row label="Paid">{sum("received")}</Row>
+            <Row label="Accepted, not paid yet">{sum("owed")}</Row>
+            <Row label="Awaiting review">{sum("in_review", "needs_reply")}</Row>
+            <p>Paying from Frictionless isn’t switched on yet. Accepted rewards stay on this list until they’re paid.</p>
+          </div>
+          <div className="card">
+            {all.map((r) => (
+              <div className="entry" key={r.id}>
+                {avatar(r.number)}
+                <div className="grow stack tight"><h3>Participant {r.number}</h3><p>{reward.toLocaleString("en-US")} test CKB · {label[r.rewardState]}</p></div>
+                <Link className="link" href={`/studies/${id}/responses/${r.id}`}>View attempt<ArrowUpRight aria-hidden="true" /></Link>
+              </div>
+            ))}
+          </div>
+        </>
+      );
+    }}</Loader>
+  );
+}
+
+const reasons = [["pin", "Missing or unreadable pin"], ["explanation", "Unclear explanation"], ["other", "Something else"]] as const;
+
+export function ReviewAttempt({ id, attemptId }: { id: string; attemptId: string }) {
+  const response = useData<ResponseDetail>(`/studies/${id}/responses/${attemptId}`);
+  const { busy, error, run } = useAction();
+  const [asking, setAsking] = useState(false);
+  const [reason, setReason] = useState<(typeof reasons)[number][0]>("pin");
+  const [note, setNote] = useState("");
+  const path = `/studies/${id}/responses/${attemptId}`;
+  return (
+    <Shell section="studies">
+      <Link className="link" style={{ alignSelf: "flex-start" }} href={`/studies/${id}/responses`}><ArrowLeft aria-hidden="true" />All responses</Link>
+      <Loader state={response}>{(r) => {
+        const latestPin = r.clarifications.findLast((c) => c.pin)?.pin ?? r.pin;
+        return (
+          <div className="two">
+            <Capture imageId={r.imageId} pins={latestPin ? [{ pin: latestPin, label: r.number }] : []} />
+            <div className="card stack pad">
+              <div className="between"><div className="row">{avatar(r.number)}<b>Participant {r.number}</b></div><span className={`badge ${r.outcome === "finished" ? "ok" : "warn"}`}>{outcome[r.outcome]}</span></div>
+              <small>Before clicking</small>
+              <div className="quote prewrap">“{r.prediction}”</div>
+              <Line />
+              <small>What happened</small>
+              <h3 className="prewrap">{r.explanation}</h3>
+              <p className="prewrap">{r.pin ? "Pin" : "No pin"} · {r.pinDescription}</p>
+              {r.clarifications.map((c) => (
+                <div className="stack tight" key={c.id}>
+                  <Line /><small>You asked</small><p className="prewrap">{c.note}</p>
+                  {c.reply ? <><small>They replied</small><b className="prewrap">{c.reply}</b></> : <span className="badge"><Clock3 aria-hidden="true" />Waiting for their reply</span>}
+                </div>
+              ))}
+              <Line />
+              {r.rewardState === "owed" || r.rewardState === "received" ? (
+                <>
+                  <span className="badge ok"><Check aria-hidden="true" />{r.rewardState === "received" ? "Paid" : "Accepted"}</span>
+                  <p>{r.rewardState === "received" ? `${ckb(r.reward)} test CKB paid.` : `You owe ${ckb(r.reward)} test CKB. Paying from Frictionless isn’t switched on yet, so this stays on your payouts list.`}</p>
+                  <Link className="btn" href={`/studies/${id}/payouts`}>View payouts</Link>
+                </>
+              ) : asking ? (
+                <>
+                  <h3>What’s missing?</h3>
+                  <p>Only ask for missing evidence. A failed attempt qualifies. The reward stays reserved for them.</p>
+                  <div><label className="label" htmlFor="reason">Reason</label>
+                    <select id="reason" className="field" value={reason} onChange={(e) => setReason(e.target.value as typeof reason)}>{reasons.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></div>
+                  <TextField label="Note to the tester" value={note} onChange={setNote} rows={3} maxLength={1000} placeholder="Could you mark the exact amount that made you pause?" />
+                  <div className="actions">
+                    <button className="btn primary" disabled={busy} onClick={() => run(async () => { await api(`${path}/clarify`, { reason, note }); setAsking(false); setNote(""); await response.reload(); })}>Request clarification</button>
+                    <button className="btn ghost" onClick={() => setAsking(false)}>Cancel</button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <button className="btn primary" disabled={busy} onClick={() => run(async () => { await api(`${path}/accept`, {}); await response.reload(); })}>Accept · {ckb(r.reward)} test CKB</button>
+                  <p className="small">Accept any useful attempt, whether they finished or stopped. This records what you owe. It doesn’t send a payment.</p>
+                  {r.rewardState === "in_review" && <button className="btn ghost" onClick={() => setAsking(true)}>Request clarification</button>}
+                </>
+              )}
+              <ErrorText>{error}</ErrorText>
+              <TestnetNote />
+            </div>
+          </div>
+        );
+      }}</Loader>
+    </Shell>
+  );
+}

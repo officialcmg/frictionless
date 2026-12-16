@@ -19,8 +19,8 @@ async function study({ slots = 5, reward = 300n, followUps = 2, followUpReward =
   const owner = await user();
   const { id } = await one("insert into studies (owner_id) values ($1) returning id", [owner]);
   const version = await one(
-    `insert into study_versions (study_id, number, name, product, target_url, task, slots, reward, follow_up_reward, follow_up_limit, fee_allowance)
-     values ($1, 1, 'First payment', 'CKB Keyway', 'https://example.com', 'Try to pay', $2, $3, $4, $5, $6) returning id, max_spend`,
+    `insert into study_versions (study_id, number, name, product, target_url, task, slots, reward, follow_up_reward, follow_up_limit, fee_allowance, device, minutes, experience)
+     values ($1, 1, 'First payment', 'CKB Keyway', 'https://example.com', 'Try to pay', $2, $3, $4, $5, $6, 'any', 5, '') returning id, max_spend`,
     [id, slots, reward * CKB, followUpReward * CKB, followUps, fees * CKB],
   );
   await db.pool.query("update studies set status = 'open', current_version_id = $2 where id = $1", [id, version.id]);
@@ -59,7 +59,7 @@ test("upgrades the live schema and keeps its data", async () => {
     await old.pool.query("create table schema_migrations (name text primary key, checksum text not null, applied_at timestamptz not null default now())");
     await old.pool.query("insert into schema_migrations (name, checksum) values ('001_foundation.sql', $1)", [createHash("sha256").update(sql).digest("hex")]);
     await old.pool.query("insert into users (signer_identity) values ($1)", [`0x03${hex().slice(2)}`]);
-    assert.deepEqual(await migrate(old.pool), ["002_studies.sql"]);
+    assert.deepEqual(await migrate(old.pool), ["002_studies.sql", "003_study_flow.sql"]);
     assert.deepEqual(await migrate(old.pool), []);
     assert.equal((await old.pool.query("select 1 from users")).rowCount, 1);
   } finally { await old.drop(); }

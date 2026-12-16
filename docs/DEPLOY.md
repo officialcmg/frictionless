@@ -36,7 +36,7 @@ Node runs the TypeScript directly, so there is nothing to compile. The build com
 Variables:
 
 - Both: `DATABASE_URL=${{Postgres.DATABASE_URL}}` and `RAILPACK_NODE_VERSION=24`
-- `api`: `WEB_ORIGIN=https://frictionless.chrismg.dev`, `KEYWAY_APP_ID` and `PORT=8080`, which the public domain points to
+- `api`: `WEB_ORIGIN=https://frictionless.chrismg.dev`, `KEYWAY_APP_ID`, `PORT=8080` (which the public domain points to) and `LINK_SECRET`, a random secret that study links are made from. Changing it breaks every link already shared, and the API won't start without it
 
 ## Vercel settings
 

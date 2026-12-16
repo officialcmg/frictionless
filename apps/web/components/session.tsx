@@ -1,11 +1,28 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import type { Me } from "@frictionless/contracts";
-import { api } from "./api.ts";
+import { api, messageOf } from "./api.ts";
 import type { WalletProps, WalletStep } from "./wallet.tsx";
 
-export function Account() {
+type Session = {
+  /** undefined while we're still checking. */
+  user: Me["user"] | undefined;
+  opening: boolean;
+  message: string;
+  signIn: () => void;
+  signOut: () => void;
+};
+
+const Context = createContext<Session | null>(null);
+
+export function useSession(): Session {
+  const session = useContext(Context);
+  if (!session) throw new Error("useSession needs SessionProvider");
+  return session;
+}
+
+export function SessionProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Me["user"]>();
   const [Wallet, setWallet] = useState<ComponentType<WalletProps>>();
   const [step, setStep] = useState<WalletStep>();
@@ -18,7 +35,7 @@ export function Account() {
   }, []);
 
   // The wallet SDK is about 16 MB and needs a browser, so it loads only when someone signs in or out.
-  const run = async (kind: WalletStep["kind"]) => {
+  const run = useCallback(async (kind: WalletStep["kind"]) => {
     setMessage("");
     setOpening(true);
     try {
@@ -30,32 +47,29 @@ export function Account() {
     } finally {
       setOpening(false);
     }
-  };
+  }, []);
 
-  const signOut = async () => {
+  const signIn = useCallback(() => void run("sign-in"), [run]);
+
+  const signOut = useCallback(async () => {
     setMessage("");
     try {
       // End our own session first. It must not depend on the wallet loading.
       await api<Me>("/auth/logout", {});
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "We couldn't sign you out. Please try again.");
+      setMessage(messageOf(error));
       return;
     }
     setUser(null);
     await run("sign-out");
-  };
+  }, [run]);
 
   const onSignedIn = useCallback((me: Me) => { setUser(me.user); setMessage(""); }, []);
 
   return (
-    <div className="account">
-      <span role="status">{message}</span>
-      {user
-        ? <button className="btn" onClick={signOut}>Sign out</button>
-        : <button className="btn" onClick={() => run("sign-in")} disabled={user === undefined || opening}>
-            {opening ? "Opening…" : "Sign in"}
-          </button>}
+    <Context value={{ user, opening, message, signIn, signOut }}>
+      {children}
       {Wallet && step && <Wallet step={step} onSignedIn={onSignedIn} onProblem={setMessage} />}
-    </div>
+    </Context>
   );
 }

@@ -4,8 +4,11 @@ import Fastify, { LogController, type FastifyInstance, type FastifyRequest } fro
 import { z } from "zod";
 import { challengeMessage, type ChallengeResponse, type ErrorResponse, type Me } from "@frictionless/contracts";
 import { transaction, type Pool } from "@frictionless/db";
+import { registerAttempts } from "./attempts.ts";
 import type { Config } from "./config.ts";
+import { HttpError, parse } from "./http.ts";
 import { verifiedIdentity } from "./signature.ts";
+import { registerStudies } from "./studies.ts";
 
 const CHALLENGE_SECONDS = 5 * 60;
 const SESSION_SECONDS = 12 * 60 * 60;
@@ -19,21 +22,11 @@ const verifyBody = z.strictObject({
   }),
 });
 
-class HttpError extends Error {
-  readonly status: number;
-  readonly code: string;
-  constructor(status: number, code: string, message: string) {
-    super(message);
-    this.status = status;
-    this.code = code;
-  }
-}
-
 const hash = (value: string) => createHash("sha256").update(value).digest();
 const token = () => randomBytes(32).toString("base64url");
 
 export function buildApp(
-  config: Pick<Config, "webOrigin" | "keywayAppId" | "secureCookies">,
+  config: Pick<Config, "webOrigin" | "keywayAppId" | "secureCookies" | "linkSecret">,
   pool: Pool,
   options: { logger?: boolean } = {},
 ): FastifyInstance {
@@ -116,9 +109,7 @@ export function buildApp(
   });
 
   app.post("/auth/verify", async (request, reply): Promise<Me> => {
-    const body = verifyBody.safeParse(request.body);
-    if (!body.success) throw new HttpError(400, "bad_request", "That request wasn't valid.");
-    const { nonce, signature } = body.data;
+    const { nonce, signature } = parse(verifyBody, request.body, "That request wasn't valid.");
     const refused = () => new HttpError(401, "sign_in_failed", "We couldn't confirm your account. Please try again.");
     if (request.cookies[names.challenge] !== nonce) throw refused();
 
@@ -158,5 +149,13 @@ export function buildApp(
     return { user: null };
   });
 
+  async function requireUser(request: FastifyRequest): Promise<string> {
+    const user = await currentUser(request);
+    if (!user) throw new HttpError(401, "signed_out", "Sign in to continue.");
+    return user.id;
+  }
+
+  registerStudies(app, pool, requireUser, config.linkSecret);
+  registerAttempts(app, pool, requireUser);
   return app;
 }

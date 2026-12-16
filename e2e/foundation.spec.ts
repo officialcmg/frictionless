@@ -1,27 +1,7 @@
-import { randomBytes } from "node:crypto";
-import { ccc } from "@ckb-ccc/core";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { blockOutside, call, signIn } from "./helpers.ts";
 
-// Nothing may leave this machine: no email is sent and no live account is used.
-test.beforeEach(async ({ context }) => {
-  await context.route((url) => url.hostname !== "localhost", (route) => route.abort());
-});
-
-const call = (page: Page, path: string, body?: unknown) =>
-  page.evaluate(async ([path, body]) => {
-    const response = await fetch(path as string, body === undefined ? {} : {
-      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
-    });
-    return { status: response.status, cache: response.headers.get("cache-control"), data: await response.json() };
-  }, [path, body] as const);
-
-async function signIn(page: Page) {
-  const signer = new ccc.SignerCkbPrivateKey(new ccc.ClientPublicTestnet(), randomBytes(32));
-  const challenge = await call(page, "/api/auth/challenge", {});
-  expect(challenge.status).toBe(200);
-  const { signature, identity, signType } = await signer.signMessage(challenge.data.message);
-  return call(page, "/api/auth/verify", { nonce: challenge.data.nonce, signature: { signature, identity, signType } });
-}
+test.beforeEach(({ context }) => blockOutside(context));
 
 test("the page arrives as HTML, with its fonts and no sideways scrolling", async ({ page, request }) => {
   expect(await (await request.get("/")).text()).toContain("You built it.");
@@ -35,6 +15,7 @@ test("the page arrives as HTML, with its fonts and no sideways scrolling", async
   for (const width of [1440, 1024, 390, 360]) {
     await page.setViewportSize({ width, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    if (process.env.SHOTS && test.info().project.name === "desktop") await page.screenshot({ path: `${process.env.SHOTS}/home-${width}.png`, fullPage: true });
   }
 });
 
