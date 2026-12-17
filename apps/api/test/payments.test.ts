@@ -5,6 +5,7 @@ import { bech32, bech32m } from "@scure/base";
 import sharp from "sharp";
 import { emptyDraft } from "@frictionless/contracts";
 import { buildApp } from "../src/app.ts";
+import { startGrant } from "../src/setup.ts";
 import { testnetInvoiceAmount } from "../src/invoice.ts";
 import { person, testApp, type Person } from "./helpers.ts";
 
@@ -207,6 +208,12 @@ test("a follow-up is a separate, optional reward that starts only after the firs
   await o.payer.send("POST", `${path}/send`, { paymentHash: r.paymentHash, fee: "1" });
   await o.tester.send("POST", `${path}/report`, { paymentHash: r.paymentHash, status: "succeeded" });
   assert.deepEqual(await spending(), ["40000000000", "0", 2, 0, "40000000000"]);
+  // Both clearly have working accounts, so signing in again never sends them starter test CKB.
+  for (const who of [o.payer, o.tester]) {
+    const { rows: [{ identity }] } = await t.pool.query("delete from payment_setups where user_id = $1 returning (select signer_identity from users where id = $1) as identity", [who.id]);
+    await startGrant(t.pool, who.id, identity);
+    assert.equal((await who.send("GET", "/me/setup")).body.receive.state, "none");
+  }
   assert.deepEqual((await o.payer.send("GET", `${o.study}/responses`)).body[0].extra, { amount: "10000000000", state: "received" });
 });
 

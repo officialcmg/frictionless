@@ -28,7 +28,10 @@ export function isInternal(request: FastifyRequest, token: string | undefined): 
 export async function startGrant(pool: Pool, userId: string, identity: string, node: string | null = null): Promise<void> {
   const address = await new ccc.SignerCkbPublicKey(client, identity).getRecommendedAddress();
   await pool.query(
-    `insert into payment_setups (user_id, kind, node_id, grant_address, grant_amount) values ($1, 'receive', $2, $3, $4)
+    // Someone who has already been paid, or has paid someone, has a working account.
+    `insert into payment_setups (user_id, kind, node_id, grant_address, grant_amount) select $1, 'receive', $2, $3, $4
+     where $2::text is not null or not exists (
+       select from invoice_attempts i join rewards r on r.id = i.reward_id where i.status = 'settled' and $1 in (r.recipient_id, r.payer_id))
      on conflict (user_id, kind) do update set node_id = excluded.node_id where payment_setups.channel_id is null and excluded.node_id is not null`,
     [userId, node, address, GRANT.toString()]);
 }
