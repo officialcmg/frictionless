@@ -218,3 +218,11 @@ The pilot tester’s browser remained closed. The hosted wallet node remained on
 The peer’s channel balances showed a 70.07 debit and a 70 credit. The difference matched the quoted 0.07 routing fee. All three channels remained ready with no pending transfers. The 20 test CKB follow-up was untouched.
 
 After settlement, the running production API reported `PAYMENTS=on` and the public health endpoint returned `{"ok":true}`. No additional account or payment was used to check public access.
+
+## First team phone test · 17 December 2026
+
+A team member submitted the first response to “Would you know where to start?” from a phone. This was an internal test of the public study and payment flow. Exclude it from external research and traction counts. The creator used desktop Chrome at 1440 × 1024. This run did not independently assess the phone keyboard.
+
+After a hard reload, the creator accepted the response once. The prepared invoice matched the attempt. The violet Pay button opened a confirmation dialog showing 100 test CKB, an estimated routing fee of 0.1, a maximum fee of 0.1 and a maximum total of 100.1. The creator confirmed once. The browser recorded one send request and displayed Paid after 4.842 seconds. Both sender and provider reported success and the invoice settled.
+
+The tester’s channel increased from 0 to 100 test CKB. The paying channel fell from 700 to 599.9, which confirms a 0.1 fee. The creator’s other channel stayed at 29.53. Payments showed 629.43 sendable, down from 729.53. The other two channels were unchanged. All five channels were ready with no pending transfers.
