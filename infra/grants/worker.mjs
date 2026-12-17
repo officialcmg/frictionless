@@ -141,6 +141,24 @@ export function worker({
     )
     return tx
   }
+  // Some CKB indexers return unknown for spent cells. Require a different
+  // committed transaction consuming this exact input before treating that as spent.
+  async function spentElsewhere(tx) {
+    const point = tx.inputs[0].previousOutput
+    for await (const entry of client.findTransactionsByLock(tx.outputs[1].lock, null, false, 'desc', 32)) {
+      if (entry.txHash === point.txHash) break
+      if (!entry.isInput || entry.txHash === tx.hash()) continue
+      const other = await client.getTransactionNoCache(entry.txHash)
+      if (
+        other?.status === 'committed' &&
+        other.transaction.inputs.some(
+          (i) => i.previousOutput.txHash === point.txHash && i.previousOutput.index === point.index,
+        )
+      )
+        return true
+    }
+    return false
+  }
   async function tick() {
     let row = db.prepare('SELECT * FROM grants WHERE done=0').get()
     const permitted = pilotGrant?.()
@@ -160,6 +178,7 @@ export function worker({
         return post(id, 'failed', { reason: 'Invalid testnet grant terms' })
       }
       const known = db.prepare('SELECT * FROM grants WHERE id=? OR address=?').get(id, address)
+      if (known?.done === 3) return // Spent input. Never sign a replacement or report confirmation.
       if (known?.done === 2) {
         // Never rebuild a conflicting grant. A re-lease may provide the API's winning transaction.
         if (!saved || known.id !== id || known.address !== address || known.txHash === txHash) return
@@ -216,6 +235,18 @@ export function worker({
     if (status === 'committed') {
       await post(id, 'confirmed', { txHash })
       db.prepare('UPDATE grants SET done=1 WHERE id=?').run(id)
+    } else if (status === 'rejected') {
+      // The high-level cell helper folds dead and unknown into the same value.
+      // Exclude mempool spends and recheck the hash to avoid racing our own confirmation.
+      const point = rpc.outPointFrom(tx.inputs[0].previousOutput)
+      const live = await client.requestor.request('get_live_cell', [point, false, false])
+      if (live.status === 'dead' || (live.status === 'unknown' && (await spentElsewhere(tx)))) {
+        if ((await client.getTransactionNoCache(txHash))?.status !== 'rejected') return
+        db.prepare('UPDATE grants SET done=3 WHERE id=?').run(id)
+        console.warn('Rejected grant input already spent. Transaction quarantined.')
+      } else if (live.status === 'live') {
+        requireSafe((await client.sendTransaction(tx)) === txHash)
+      }
     } else if (!status || status === 'unknown') {
       requireSafe((await client.sendTransaction(tx)) === txHash)
     } else if (!['pending', 'proposed'].includes(status)) {

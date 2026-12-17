@@ -127,6 +127,7 @@ test(
         const yes = body.node === approved && body.fundingAmount === '10000000000'
         return res.end(JSON.stringify(yes ? { accept: true, funding: '60000000000' } : { accept: false }))
       }
+      if (req.url === '/internal/channels/funded') return res.end('{"ok":true}')
       assert.equal(req.url, '/internal/channels/accepted')
       notices.push(body)
       res.end('{"ok":true}')

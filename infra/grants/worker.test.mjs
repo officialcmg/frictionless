@@ -24,6 +24,20 @@ async function fixture(t, balance = 20000n) {
     state.builds++
     if (!state.indexLag) yield state.cell
   }
+  client.findTransactionsByLock = async function* () {
+    if (!state.otherSpend) return
+    const other = ccc.Transaction.from({ inputs: [state.cell], outputs: [{ lock, capacity: 800000000000n }] })
+    history.set(other.hash(), { transaction: other, status: 'committed' })
+    yield { isInput: true, txHash: other.hash() }
+  }
+  client.requestor.request = async (method, [point, data, pool]) => {
+    assert.equal(method, 'get_live_cell')
+    assert.equal(point.tx_hash, state.cell.outPoint.txHash)
+    assert.equal(data, false)
+    assert.equal(pool, false)
+    if (state.race) history.set(state.grant.txHash, { status: 'committed' })
+    return { status: state.inputStatus }
+  }
   client.getCellLiveNoCache = async () => state.cell
   client.getTransactionNoCache = async (hash) => history.get(hash)
   client.sendTransactionNoCache = async (tx) => {
@@ -32,6 +46,10 @@ async function fixture(t, balance = 20000n) {
     assert.equal(state.grant.txHash, tx.hash())
     state.broadcasts.push(raw)
     if (state.drop) throw Error('lost broadcast')
+    if (state.reject) {
+      history.set(tx.hash(), { status: 'rejected' })
+      return tx.hash()
+    }
     commit(tx, 1)
     if (state.lost) throw Error('lost reply')
     return tx.hash()
@@ -233,4 +251,63 @@ test('single pilot refuses other leases and stops after the selected grant', asy
   await f.poll()
   assert.equal(f.broadcasts.length, 1)
   assert.equal(f.calls.at(-1), 'confirmed')
+})
+
+test('rejected tx waits on unknown input then rebroadcasts only saved bytes on live input', async (t) => {
+  const f = await fixture(t)
+  f.reject = true
+  await f.poll()
+  f.restart()
+  f.reject = false
+  f.inputStatus = 'unknown'
+  await f.poll()
+  assert.equal(f.broadcasts.length, 1)
+  f.inputStatus = 'live'
+  await f.poll()
+  await f.poll()
+  assert.equal(f.builds, 1)
+  assert.deepEqual(f.broadcasts, [f.broadcasts[0], f.broadcasts[0]])
+  assert.equal(f.grant, null)
+})
+test('spent input quarantines rejected grant permanently and allows next lease', async (t) => {
+  const f = await fixture(t)
+  f.reject = true
+  await f.poll()
+  f.inputStatus = 'dead'
+  await f.poll()
+  f.restart()
+  await f.poll()
+  assert.equal(f.broadcasts.length, 1)
+  assert.equal(f.calls.at(-1), 'lease')
+  assert.ok(!f.calls.includes('confirmed'))
+  await f.next()
+  f.reject = false
+  await f.poll()
+  await f.poll()
+  assert.equal(f.grant, null)
+  assert.equal(f.broadcasts.length, 2)
+})
+test('commit racing a dead input check is confirmed without rebroadcast', async (t) => {
+  const f = await fixture(t)
+  f.reject = true
+  await f.poll()
+  f.inputStatus = 'dead'
+  f.race = true
+  await f.poll()
+  await f.poll()
+  assert.equal(f.grant, null)
+  assert.equal(f.broadcasts.length, 1)
+})
+
+test('unknown cell with a different committed spend is quarantined', async (t) => {
+  const f = await fixture(t)
+  f.reject = true
+  await f.poll()
+  f.inputStatus = 'unknown'
+  f.otherSpend = true
+  await f.poll()
+  await f.poll()
+  assert.equal(f.calls.at(-1), 'lease')
+  assert.equal(f.broadcasts.length, 1)
+  assert.ok(!f.calls.includes('confirmed'))
 })
