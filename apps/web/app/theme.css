@@ -11,6 +11,8 @@ body {
 ::selection { background:var(--sun); color:var(--ink); }
 .frame { overflow-x:clip; }
 .page { background:radial-gradient(520px 300px at 100% 150px, #f2c96d30, transparent 70%), radial-gradient(460px 320px at 0 520px, #91cdb526, transparent 70%), var(--paper); }
+/* The photo has the plain paper colour baked in, so tints behind it would show its edges. */
+.page:has(> .landing) { background:var(--paper); }
 
 /* Type */
 h1, h2, h3, .brand, .number, .amt { font-family:var(--head); }
@@ -114,11 +116,8 @@ input.field:focus, textarea.field:focus, select.field:focus, .num:focus-within {
 
 /* Pages arrive gently. Sections holding a picture don't fade, because the browser would load the picture late. */
 @media (prefers-reduced-motion:no-preference) {
-  @keyframes rise { from { opacity:0; translate:0 14px; } }
-  .main > :not(:has(img)) { animation:rise .4s cubic-bezier(.2,.7,.2,1) backwards; }
-  .main > :nth-child(2) { animation-delay:.06s; }
-  .main > :nth-child(3) { animation-delay:.12s; }
-  .main > :nth-child(n+4) { animation-delay:.18s; }
+  @keyframes rise { from { opacity:.4; translate:0 6px; } }
+  .main > :not(:has(img)) { animation:rise .18s ease-out backwards; }
   @keyframes wobble { 0%,100% { rotate:-8deg; } 50% { rotate:6deg; } }
   .center .symbol { animation:wobble 5s ease-in-out infinite; transform:none; }
 }
@@ -149,7 +148,6 @@ input.field:focus, textarea.field:focus, select.field:focus, .num:focus-within {
 .chip i, .dots i { border-radius:50%; background:var(--b); }
 .chip i { width:calc(1.3 * var(--u)); height:calc(1.3 * var(--u)); }
 .chip .lost, .dots .lost { background:#fff; border:1.5px dashed #8f84d6; }
-.spot { --k:30; width:calc(2.3 * var(--u)); height:calc(2.3 * var(--u)); right:calc(1.5 * var(--u)); top:calc(4 * var(--u)); background:var(--coral); border:var(--edge); border-radius:50% 50% 50% 4px; }
 .ring { --k:-10; width:calc(3.4 * var(--u)); height:calc(3.4 * var(--u)); left:calc(36 * var(--u)); bottom:calc(5 * var(--u)); border:calc(.5 * var(--u)) solid var(--mint); border-radius:50%; }
 .spark { --k:18; width:calc(3 * var(--u)); height:calc(3 * var(--u)); left:calc(33 * var(--u)); top:calc(13 * var(--u)); stroke:var(--ink); stroke-width:3; stroke-linecap:round; fill:none; }
 
@@ -199,7 +197,6 @@ input.field:focus, textarea.field:focus, select.field:focus, .num:focus-within {
   .hero .row { animation-delay:.2s; }
   .d { animation:pop .55s cubic-bezier(.2,.8,.2,1) backwards, float 6s ease-in-out 1s infinite; }
   .chip { animation-delay:.45s, 1.4s; }
-  .spot { animation-delay:.6s, 2s; }
   .ring { animation-delay:.7s, 2.6s; }
   .spark { animation-delay:.8s, 1.8s; }
   .star { animation:pop .55s cubic-bezier(.2,.8,.2,1) .35s backwards, spin 26s linear infinite; }
@@ -241,7 +238,6 @@ input.field:focus, textarea.field:focus, select.field:focus, .num:focus-within {
   .hero .row { flex-wrap:wrap; gap:12px; }
   .ring, .spark, .chip { display:none; }
   .star { width:46px; height:46px; left:auto; right:5cqw; top:34px; }
-  .spot { width:20px; height:20px; right:7cqw; top:auto; bottom:80cqw; }
   .thread { display:none; }
   .funnel, .slip { --lean:0deg; box-shadow:6px 6px 0 var(--sun); margin-right:6px; }
   .slip { box-shadow:6px 6px 0 var(--ink); }

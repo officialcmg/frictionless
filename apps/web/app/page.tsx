@@ -29,7 +29,6 @@ export default function Home() {
             <div className="decor" aria-hidden="true">
               <svg className="d star" viewBox="0 0 64 64"><path d="M32 2c2 14 6 22 30 30-24 8-28 16-30 30-2-14-6-22-30-30 24-8 28-16 30-30z" /></svg>
               <span className="d chip">{[0, 1, 2, 3, 4].map((i) => <i key={i} className={i > 1 ? "lost" : ""} />)}</span>
-              <span className="d spot" />
               <span className="d ring" />
               <svg className="d spark" viewBox="0 0 40 40"><path d="M6 20h9M25 20h9M20 6v9M20 25v9" /></svg>
             </div>
