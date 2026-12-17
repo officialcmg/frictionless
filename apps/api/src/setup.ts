@@ -36,7 +36,9 @@ export async function startGrant(pool: Pool, userId: string, identity: string, n
     [userId, node, address, GRANT.toString()]);
 }
 
-export function registerSetup(app: FastifyInstance, pool: Pool, requireUser: RequireUser, token: string | undefined): void {
+export function registerSetup(app: FastifyInstance, pool: Pool, requireUser: RequireUser, token: string | undefined, payments: string): void {
+  // Only people payments are on for. Taking someone off the list stops their setup too, even halfway.
+  const allowed = payments === "on" ? null : payments.split(",");
   const stateOf = `case when channel_id is not null then 'opened'
     when kind = 'receive' and grant_failed_at is not null then 'failed'
     when kind = 'receive' and grant_confirmed_at is null then 'waiting'
@@ -80,7 +82,7 @@ export function registerSetup(app: FastifyInstance, pool: Pool, requireUser: Req
     return transaction(pool, async (db) => {
       await db.query("select pg_advisory_xact_lock(7265002)");
       const { rows: [today] } = await db.query("select count(*)::int as n from payment_setups where channel_checked_at > now() - interval '1 day'");
-      const { rows } = await db.query("select * from payment_setups where node_id = $1 and channel_id is null for update", [node]);
+      const { rows } = await db.query("select * from payment_setups where node_id = $1 and channel_id is null and ($2::text[] is null or user_id::text = any($2)) for update", [node, allowed]);
       const same = rows.find((row) => row.temporary_id === temporaryId);
       const eligible = same ?? rows.find((row) => row.kind === "receive" ? amount === TESTER_CHANNEL && row.grant_confirmed_at : amount > TESTER_CHANNEL);
       if (!eligible) return { accept: false };
@@ -126,10 +128,10 @@ export function registerSetup(app: FastifyInstance, pool: Pool, requireUser: Req
       const { rows: [row] } = await db.query(
         `update payment_setups set grant_leased_until = now() + interval '2 minutes' where id = (
            select id from payment_setups where kind = 'receive' and grant_confirmed_at is null and grant_failed_at is null
-             and (grant_leased_until is null or grant_leased_until < now()) and (grant_tx_hash is not null or $1 < case when node_id is null then ${DAILY_SIGN_IN_GRANTS} else ${DAILY_GRANTS} end)
+             and (grant_tx_hash is not null or $2::text[] is null or user_id::text = any($2)) and (grant_leased_until is null or grant_leased_until < now()) and (grant_tx_hash is not null or $1 < case when node_id is null then ${DAILY_SIGN_IN_GRANTS} else ${DAILY_GRANTS} end)
            order by grant_tx_hash is null, node_id is null, created_at for update skip locked limit 1)
          returning id, grant_address as address, grant_amount::text as amount, grant_raw_tx as "rawTx", grant_tx_hash as "txHash"`,
-        [today.n]);
+        [today.n, allowed]);
       return { grant: row ?? null };
     });
   });

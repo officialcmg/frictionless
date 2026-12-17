@@ -179,6 +179,6 @@ export function buildApp(
     return id;
   };
   registerPayments(app, pool, requirePayer);
-  registerSetup(app, pool, requirePayer, config.internalToken);
+  registerSetup(app, pool, requirePayer, config.internalToken, config.payments);
   return app;
 }

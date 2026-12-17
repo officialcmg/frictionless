@@ -158,3 +158,22 @@ test("the internal routes need the token, and are closed without one", async () 
   assert.equal((await waiting.send("POST", "/me/setup", { kind: "receive", node: node() })).body.error.code, "setup_off");
   await closed.close();
 });
+
+test("only people payments are on for are ever served", async () => {
+  const { who, node: id } = await granted();
+  const other = await newTester();
+  const call = async (payments: string, url: string, payload: object = {}) => {
+    const app = buildApp({ webOrigin: "https://frictionless.test", keywayAppId: "a", secureCookies: true, linkSecret: "x".repeat(32), payments, internalToken: "t".repeat(32) }, t.pool);
+    const response = await app.inject({ method: "POST", url: `/internal${url}`, headers: { authorization: `Bearer ${"t".repeat(32)}` }, payload });
+    await app.close();
+    return response.json();
+  };
+  const ask = { node: id, temporaryId: hex(), fundingAmount: "10000000000" };
+  for (const payments of ["off", crypto.randomUUID()]) {
+    assert.deepEqual(await call(payments, "/grants/lease"), { grant: null });
+    assert.deepEqual(await call(payments, "/channels/check", ask), { accept: false });
+  }
+  assert.deepEqual(await call(who.id, "/grants/lease"), { grant: null }, "the other person is still waiting, but isn't on the list");
+  assert.equal((await call(who.id, "/channels/check", ask)).accept, true);
+  assert((await call(`${who.id},${other.who.id}`, "/grants/lease")).grant);
+});

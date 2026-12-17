@@ -1,0 +1,7 @@
+{
+  "name": "frictionless-testnet-grants",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node worker.mjs", "test": "node --test *.test.mjs" },
+  "dependencies": { "@ckb-ccc/core": "1.16.1" }
+}
