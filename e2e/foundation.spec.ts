@@ -11,7 +11,7 @@ test("the page arrives as HTML, with its fonts and no sideways scrolling", async
     await document.fonts.ready;
     return [...document.fonts].filter((f) => !f.family.includes("Fallback")).map((f) => f.status);
   });
-  expect(fonts).toEqual(["loaded", "loaded"]);
+  expect(fonts).toEqual(["loaded", "loaded", "loaded"]);
   for (const width of [1440, 1024, 390, 360]) {
     await page.setViewportSize({ width, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
