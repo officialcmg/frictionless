@@ -57,6 +57,34 @@ test("a new tester gets one grant, then one accepted channel", async () => {
   assert.equal(await lease(), null);
 });
 
+test("signing in is all it takes to be sent test CKB, once", async () => {
+  const who = await person(t.app);
+  assert.equal((await who.send("GET", "/me/setup")).body.receive.state, "waiting");
+  const grant = await lease();
+  assert.match(grant.address, /^ckt1/);
+  assert.equal((await who.send("POST", "/me/setup", { kind: "receive", node: node() })).body.receive.state, "waiting");
+  assert.equal(await lease(), null, "starting a test doesn't ask for a second one");
+});
+
+test("someone who has started a test goes first", async () => {
+  await person(t.app);
+  const { who } = await newTester();
+  await lease();
+  const { rows: [row] } = await t.pool.query("select user_id from payment_setups where grant_leased_until is not null");
+  assert.equal(row.user_id, who.id);
+});
+
+test("closing the wallet window lets them try again straight away", async () => {
+  const { who, node: id } = await granted();
+  const first = hex();
+  await check(id, first);
+  assert.equal((await internal("/channels/ended", { node: id, temporaryId: hex() })).status, 200, "another negotiation changes nothing");
+  assert.equal((await check(id)).accept, false);
+  await internal("/channels/ended", { node: id, temporaryId: first });
+  assert.deepEqual((await who.send("GET", "/me/setup")).body.receive, { state: "open", retryAt: null });
+  assert.equal((await check(id)).accept, true);
+});
+
 test("a crash while sending can only repeat the same transaction", async () => {
   await newTester();
   const grant = await lease(), txHash = hex();
@@ -90,9 +118,9 @@ test("daily limits stop new grants but still finish started ones", async () => {
   assert(await lease());
 });
 
-test("an unfinished channel can be retried later, at most three times", async () => {
+test("an unfinished channel can be retried later, at most five times", async () => {
   const { who, node: id } = await granted();
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 5; i++) {
     assert.equal((await check(id)).accept, true, `try ${i + 1}`);
     assert.equal((await check(id)).accept, false);
     await ago("channel_checked_at", "7 minutes");
@@ -108,8 +136,7 @@ test("racing requests from one node get one yes", async () => {
 
 test("researchers get a channel without a grant, and strangers get nothing", async () => {
   const who = await person(t.app), id = node();
-  assert.equal((await who.send("POST", "/me/setup", { kind: "pay", node: id })).body.pay.state, "open");
-  assert.equal(await lease(), null);
+  assert.equal((await who.send("POST", "/me/setup", { kind: "pay", node: id })).body.pay.state, "open", "no need to wait for a grant");
   assert.deepEqual(await check(id), { accept: false }, "100 CKB would leave a researcher nothing to spend");
   assert.deepEqual(await check(id, hex(), "100000000000"), { accept: true, funding: "10000000000" });
   assert.deepEqual(await check(node()), { accept: false });
@@ -119,7 +146,7 @@ test("researchers get a channel without a grant, and strangers get nothing", asy
 });
 
 test("the internal routes need the token, and are closed without one", async () => {
-  for (const url of ["/channels/check", "/channels/accepted", "/grants/lease", `/grants/${crypto.randomUUID()}/signed`]) {
+  for (const url of ["/channels/check", "/channels/accepted", "/channels/ended", "/grants/lease", `/grants/${crypto.randomUUID()}/signed`]) {
     assert.equal((await internal(url, {}, "wrong".repeat(8))).status, 403, url);
   }
   const who = await person(t.app);

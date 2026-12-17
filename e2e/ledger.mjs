@@ -9,7 +9,19 @@ const fee = 3_000_000;
 // How the next payment behaves: ok, lost (goes through but the reply never arrives), stuck, fails, noroute, dear (fee too high)
 let mode = "ok";
 
+// Like our payment node: opens a channel only when the real API says this person's node may have one.
+const internal = async (path, body) => (await fetch(`http://localhost:4101/internal${path}`, {
+  method: "POST", headers: { authorization: `Bearer ${"e2e-only-".repeat(5)}`, "content-type": "application/json" }, body: JSON.stringify(body),
+})).json();
+
 const routes = {
+  "/open": async ({ node, amount }) => {
+    const temporaryId = `0x${randomBytes(32).toString("hex")}`;
+    const { accept, funding } = await internal("/channels/check", { node, temporaryId, fundingAmount: amount });
+    if (!accept) throw new Error("Our payment node didn't accept this account.");
+    await internal("/channels/accepted", { node, temporaryId, channelId: temporaryId });
+    return { funding };
+  },
   "/mode": (body) => { mode = body.mode; return {}; },
   "/room": () => ({ room: mode === "noroom" ? "15100000000" : mode === "new" ? "0" : "45000000000" }),
   "/sends": ({ paymentHash }) => ({ count: find(paymentHash)?.sends ?? 0 }),
@@ -44,7 +56,7 @@ createServer((request, response) => {
   const send = (status, body) => response.writeHead(status, { "access-control-allow-origin": "*", "content-type": "application/json" }).end(JSON.stringify(body));
   if (request.method === "GET") return send(200, { ok: true });
   let data = "";
-  request.on("data", (chunk) => { data += chunk; }).on("end", () => {
-    try { send(200, routes[new URL(request.url, "http://x").pathname](JSON.parse(data))); } catch (error) { send(400, { error: error.message }); }
+  request.on("data", (chunk) => { data += chunk; }).on("end", async () => {
+    try { send(200, await routes[new URL(request.url, "http://x").pathname](JSON.parse(data))); } catch (error) { send(400, { error: error.message }); }
   });
 }).listen(4200, "localhost");

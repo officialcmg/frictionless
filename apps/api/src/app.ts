@@ -8,7 +8,7 @@ import { registerAttempts } from "./attempts.ts";
 import type { Config } from "./config.ts";
 import { HttpError, parse } from "./http.ts";
 import { registerPayments } from "./payments.ts";
-import { isInternal, registerSetup } from "./setup.ts";
+import { isInternal, registerSetup, startGrant } from "./setup.ts";
 import { verifiedIdentity } from "./signature.ts";
 import { registerStudies } from "./studies.ts";
 
@@ -145,6 +145,8 @@ export function buildApp(
       );
       return user.rows[0] as { id: string; name: string | null };
     });
+    // Sent quietly, so it's there by the time they need it. Signing in never depends on it.
+    if (canSetUp(id)) await startGrant(pool, id, identity).catch((error) => request.log.error({ err: error }, "Couldn't start a grant"));
     reply.setCookie(names.session, sessionToken, { ...cookieOptions, maxAge: SESSION_SECONDS });
     return { user: { id, identity, name, payments: canPay(id), setup: canSetUp(id) } };
   });

@@ -24,6 +24,7 @@ export type Setup = { receive: SetupStep; pay: SetupStep };
 // Between our own services only.
 export const channelCheck = z.strictObject({ node: nodeId, temporaryId: hexId, fundingAmount: z.string().regex(/^\d{1,18}$/) });
 export const channelAccepted = z.strictObject({ node: nodeId, temporaryId: hexId, channelId: hexId });
+export const channelEnded = z.strictObject({ node: nodeId, temporaryId: hexId });
 export const grantSigned = z.strictObject({ txHash, rawTx: z.string().min(2).max(20_000) });
 export const grantConfirmed = z.strictObject({ txHash });
 export const grantFailed = z.strictObject({ reason: z.string().max(500) });

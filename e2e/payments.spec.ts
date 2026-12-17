@@ -299,9 +299,6 @@ test("a tester without room to receive is stopped before doing any work", async 
     return page;
   };
   const able = await start();
-  await expect(able.getByRole("heading", { name: "Ready to receive rewards" })).toBeVisible();
-  await shot(able, "r1-ready");
-  await able.getByRole("button", { name: "Begin attempt" }).click();
   await expect(able.getByRole("heading", { name: "What do you think happens next?" })).toBeVisible();
   await mode("noroom");
   const blocked = await start();
@@ -379,7 +376,7 @@ test("a request the researcher can't reach can be replaced by the tester", async
   expect(await sends()).toBe(1);
 });
 
-test("a brand new tester gets set up, then starts the test", async ({ browser }) => {
+test("a brand new tester clicks Start test once and lands in the test", async ({ browser }) => {
   const { owner, studyId } = await accepted(browser);
   const link = (await call(owner, `/api/studies/${studyId}`)).data.invitePath as string;
   const { viewport, isMobile, hasTouch, userAgent, baseURL } = test.info().project.use;
@@ -389,39 +386,21 @@ test("a brand new tester gets set up, then starts the test", async ({ browser })
   const internal = async (path: string, body: object = {}) =>
     (await fetch(`http://localhost:4101/internal${path}`, { method: "POST", headers: { authorization: `Bearer ${"e2e-only-".repeat(5)}`, "content-type": "application/json" }, body: JSON.stringify(body) })).json();
   const hash = () => `0x${crypto.randomUUID().replaceAll("-", "").repeat(2)}`;
-  const nodes: string[] = [];
-  page.on("request", (request) => { if (request.url().endsWith("/api/me/setup") && request.method() === "POST") nodes.push(request.postDataJSON().node); });
 
   await page.goto(link);
   await page.getByLabel("I’m new to").check();
   await page.getByLabel("I agree to share").check();
   await page.getByRole("button", { name: "Start test" }).click();
-  await expect(page.getByRole("heading", { name: "Get set up to be paid first." })).toBeVisible();
-  await shot(page, "n1-needed");
-  await page.getByRole("link", { name: "Get set up" }).click();
-  await expect(page.getByRole("heading", { name: "Get set up to be paid", exact: true })).toBeVisible();
-  await shot(page, "n2-start");
-  await page.getByRole("button", { name: "Get set up" }).click();
-  await expect(page.getByText("Your test CKB is on its way.")).toBeVisible();
-  await shot(page, "n3-waiting");
+  await expect(page.getByRole("heading", { name: "Adding test CKB to your account." })).toBeVisible();
+  await shot(page, "n1-funding");
   for (let { grant } = await internal("/grants/lease"); grant; { grant } = await internal("/grants/lease")) {
     const txHash = hash();
     await internal(`/grants/${grant.id}/signed`, { txHash, rawTx: "{}" });
     await internal(`/grants/${grant.id}/confirmed`, { txHash });
   }
-  await expect(page.getByRole("heading", { name: "Open your payment account" })).toBeVisible();
-  await shot(page, "n4-open");
-  expect(await internal("/channels/check", { node: nodes[0], temporaryId: hash(), fundingAmount: "10000000000" })).toEqual({ accept: true, funding: "60000000000" });
-  await page.getByRole("button", { name: "Open my account" }).click();
-  await expect(page.getByRole("heading", { name: "Opening your account" })).toBeVisible();
-  await shot(page, "n5-opening");
-  await expect(page.getByText("You can receive up to 500 test CKB")).toBeVisible({ timeout: 10_000 });
-  await shot(page, "n6-ready");
+  // Nothing else to click in our app. The wallet asks for its own approval here.
+  await expect(page.getByRole("heading", { name: "Approve it in your wallet." })).toBeVisible();
+  await shot(page, "n2-approve");
+  await expect(page.getByRole("heading", { name: "What do you think happens next?" })).toBeVisible({ timeout: 10_000 });
   expect((await call(page, "/api/me/setup")).data.receive).toEqual({ state: "opened", retryAt: null });
-  await page.getByRole("link", { name: "Continue" }).click();
-  await expect(page).toHaveURL(new RegExp(`${link}$`));
-  await page.getByLabel("I’m new to").check();
-  await page.getByLabel("I agree to share").check();
-  await page.getByRole("button", { name: "Start test" }).click();
-  await expect(page.getByRole("heading", { name: "Ready to receive rewards" })).toBeVisible();
 });

@@ -1,13 +1,13 @@
 "use client";
 
 import { Check, Clock3, X } from "lucide-react";
-import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Payment } from "@frictionless/contracts";
+import { SetupProgress, useAccountSetup } from "./account-setup.tsx";
 import { api } from "./api.ts";
 import { useSession } from "./session.tsx";
 import { ckb, ErrorText, Line, Loader, Row, TestnetNote, personName, useAction, useData } from "./ui.tsx";
-import type { PaymentWallet, Quote } from "./wallet-types.ts";
+import type { FundsWallet, PaymentWallet, Quote } from "./wallet-types.ts";
 
 export function Modal({ label, close, children }: { label: string; close: () => void; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -42,7 +42,7 @@ function useWalletAction(reload: () => Promise<void>) {
   const { connect, cancelConnect } = useSession();
   const { busy, error, run } = useAction();
   const [opening, setOpening] = useState(false);
-  const start = (work: (wallet: PaymentWallet) => Promise<void>) => run(async () => {
+  const start = (work: (wallet: FundsWallet) => Promise<void>) => run(async () => {
     setOpening(true);
     try {
       const wallet = await connect();
@@ -149,9 +149,9 @@ function ReceiveBody({ payment: p, reload }: { payment: Payment; reload: () => P
   const report = (status: "succeeded" | "failed") => api(`/rewards/${p.rewardId}/report`, { paymentHash: p.paymentHash, status });
 
   const { user } = useSession();
-  const [unset, setUnset] = useState(false);
+  const { stage, getReady } = useAccountSetup();
   const prepare = () => start(async (wallet) => {
-    if (user?.setup && (await wallet.balances()).canReceive === 0n) return setUnset(true);
+    if (user?.setup) await getReady(wallet);
     await api(`/rewards/${p.rewardId}/invoice`, await wallet.request(BigInt(p.amount)));
   });
   const check = () => start(async (wallet) => {
@@ -168,7 +168,7 @@ function ReceiveBody({ payment: p, reload }: { payment: Payment; reload: () => P
   });
   const label = (text: string) => (opening ? "Opening your wallet…" : busy ? "Checking…" : text);
 
-  if (unset) return <><h3>Get set up to be paid first.</h3><p>You need a payment account before {amount} test CKB can reach you. It takes about three minutes and costs you nothing. Your reward stays owed to you.</p><Link className="btn primary" href={`/payments/receive?next=${encodeURIComponent(location.pathname)}`}>Get set up</Link></>;
+  if (stage) return <SetupProgress stage={stage} then="the researcher can pay you" />;
   return (
     <>
       {p.state === "needs_invoice" && p.paymentHash && <>

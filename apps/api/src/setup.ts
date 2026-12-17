@@ -2,15 +2,17 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { ccc } from "@ckb-ccc/core";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import {
-  channelAccepted, channelCheck, GRANT, grantConfirmed, grantFailed, grantSigned, PAY_FUNDING, RECEIVE_FUNDING, setupRequest, TESTER_CHANNEL,
+  channelAccepted, channelCheck, channelEnded, GRANT, grantConfirmed, grantFailed, grantSigned, PAY_FUNDING, RECEIVE_FUNDING, setupRequest, TESTER_CHANNEL,
   type GrantLease, type Setup, type SetupState, type SetupStep,
 } from "@frictionless/contracts";
 import { transaction, type Pool } from "@frictionless/db";
 import { HttpError, ids, notFound, parse, type RequireUser } from "./http.ts";
 
 const DAILY_GRANTS = 40;
+// Some of the day is kept for people who have actually started a test, so sign-ins alone can't use it all up.
+const DAILY_SIGN_IN_GRANTS = 30;
 const DAILY_CHANNELS = 60;
-const CHANNEL_ATTEMPTS = 3;
+const CHANNEL_ATTEMPTS = 5;
 // Fiber gives up on an unfinished channel after five minutes. Until then, a second one could cost us twice.
 const RETRY = "interval '6 minutes'";
 const client = new ccc.ClientPublicTestnet();
@@ -20,6 +22,15 @@ const digest = (value: string) => createHash("sha256").update(value).digest();
 export function isInternal(request: FastifyRequest, token: string | undefined): boolean {
   const sent = request.headers.authorization;
   return Boolean(token && sent && timingSafeEqual(digest(sent), digest(`Bearer ${token}`)));
+}
+
+/** Puts someone in line for their one test CKB grant. The address comes from the key they signed in with, never from the browser. */
+export async function startGrant(pool: Pool, userId: string, identity: string, node: string | null = null): Promise<void> {
+  const address = await new ccc.SignerCkbPublicKey(client, identity).getRecommendedAddress();
+  await pool.query(
+    `insert into payment_setups (user_id, kind, node_id, grant_address, grant_amount) values ($1, 'receive', $2, $3, $4)
+     on conflict (user_id, kind) do update set node_id = excluded.node_id where payment_setups.channel_id is null and excluded.node_id is not null`,
+    [userId, node, address, GRANT.toString()]);
 }
 
 export function registerSetup(app: FastifyInstance, pool: Pool, requireUser: RequireUser, token: string | undefined): void {
@@ -46,12 +57,9 @@ export function registerSetup(app: FastifyInstance, pool: Pool, requireUser: Req
     if (!token) throw new HttpError(409, "setup_off", "Automatic setup isn't switched on yet.");
     const { kind, node } = parse(setupRequest, request.body);
     const { rows: [user] } = await pool.query("select signer_identity as identity from users where id = $1", [userId]);
-    // The address comes from the key they signed in with, never from the browser.
-    const address = kind === "receive" ? await new ccc.SignerCkbPublicKey(client, user.identity).getRecommendedAddress() : null;
-    await pool.query(
-      `insert into payment_setups (user_id, kind, node_id, grant_address, grant_amount) values ($1, $2, $3, $4, $5)
-       on conflict (user_id, kind) do update set node_id = excluded.node_id where payment_setups.channel_id is null`,
-      [userId, kind, node, address, address && GRANT.toString()],
+    await (kind === "receive" ? startGrant(pool, userId, user.identity, node) : pool.query(
+      `insert into payment_setups (user_id, kind, node_id) values ($1, 'pay', $2)
+       on conflict (user_id, kind) do update set node_id = excluded.node_id where payment_setups.channel_id is null`, [userId, node])
     ).catch((error: { code?: string }) => {
       if (error.code === "23505") throw new HttpError(409, "node_taken", "That wallet is already set up with another account.");
       throw error;
@@ -91,6 +99,14 @@ export function registerSetup(app: FastifyInstance, pool: Pool, requireUser: Req
     return { ok: true };
   });
 
+  /** That negotiation is over and no money moved, for example because they closed the wallet window. They can try again now. */
+  app.post("/internal/channels/ended", async (request): Promise<{ ok: true }> => {
+    requireInternal(request);
+    const body = parse(channelEnded, request.body);
+    await pool.query(`update payment_setups set temporary_id = null, channel_checked_at = now() - ${RETRY} where node_id = $1 and temporary_id = $2 and channel_id is null`, [body.node, body.temporaryId]);
+    return { ok: true };
+  });
+
   /** The person's wallet shows a ready channel with our node. */
   app.post("/me/setup/opened", async (request): Promise<Setup> => {
     const userId = await requireUser(request);
@@ -107,10 +123,10 @@ export function registerSetup(app: FastifyInstance, pool: Pool, requireUser: Req
       const { rows: [row] } = await db.query(
         `update payment_setups set grant_leased_until = now() + interval '2 minutes' where id = (
            select id from payment_setups where kind = 'receive' and grant_confirmed_at is null and grant_failed_at is null
-             and (grant_leased_until is null or grant_leased_until < now()) and (grant_tx_hash is not null or $1)
-           order by grant_tx_hash is null, created_at for update skip locked limit 1)
+             and (grant_leased_until is null or grant_leased_until < now()) and (grant_tx_hash is not null or $1 < case when node_id is null then ${DAILY_SIGN_IN_GRANTS} else ${DAILY_GRANTS} end)
+           order by grant_tx_hash is null, node_id is null, created_at for update skip locked limit 1)
          returning id, grant_address as address, grant_amount::text as amount, grant_raw_tx as "rawTx", grant_tx_hash as "txHash"`,
-        [today.n < DAILY_GRANTS]);
+        [today.n]);
       return { grant: row ?? null };
     });
   });

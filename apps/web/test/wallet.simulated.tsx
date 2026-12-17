@@ -22,6 +22,7 @@ const wallet: FundsWallet = {
   channels: async () => (channel ? [channel] : []),
   async openChannel(amount) {
     if (amount > 150_000_000_000n) throw new Error("You don't have enough CKB in your wallet.");
+    await ask("/open", { node: testNode, amount: amount.toString() });
     channel = { id: "0x1", status: "opening", canSend: amount === 10_000_000_000n ? 0n : amount, canReceive: amount === 10_000_000_000n ? 50_000_000_000n : 0n };
     setTimeout(() => { if (channel) channel = { ...channel, status: "ready" }; }, 1500);
     return { reserveMissing: amount === 777_00000000n };
