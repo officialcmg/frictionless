@@ -112,10 +112,10 @@ input.field:focus, textarea.field:focus, select.field:focus, .num:focus-within {
 .qr { border:var(--edge); border-radius:16px; box-shadow:5px 5px 0 var(--mint); }
 .msummary > div + div { border-left:1.5px dashed var(--line); }
 
-/* Pages arrive gently. */
+/* Pages arrive gently. Sections holding a picture don't fade, because the browser would load the picture late. */
 @media (prefers-reduced-motion:no-preference) {
   @keyframes rise { from { opacity:0; translate:0 14px; } }
-  .main > * { animation:rise .4s cubic-bezier(.2,.7,.2,1) backwards; }
+  .main > :not(:has(img)) { animation:rise .4s cubic-bezier(.2,.7,.2,1) backwards; }
   .main > :nth-child(2) { animation-delay:.06s; }
   .main > :nth-child(3) { animation-delay:.12s; }
   .main > :nth-child(n+4) { animation-delay:.18s; }
@@ -171,7 +171,6 @@ input.field:focus, textarea.field:focus, select.field:focus, .num:focus-within {
 .solution > div > p { color:#f1eeff; }
 .solution .btn { background-color:#fff; color:var(--ink); }
 .under { position:relative; background:var(--sun); color:var(--ink); border-bottom:0; border-radius:6px; padding:2px 8px; }
-.marker { position:absolute; right:-9px; top:-15px; width:22px; height:22px; background:var(--coral); border:var(--edge); border-radius:50% 50% 50% 4px; box-shadow:0 5px 10px #25253a40; }
 .answer { background:var(--tint); border-radius:16px; }
 .steps { border-top:0; position:relative; padding:calc(5.5 * var(--u)) 0 calc(5 * var(--u)); gap:calc(3 * var(--u)); grid-template-columns:repeat(3, auto); justify-content:space-between; }
 .steps::before { content:""; position:absolute; left:0; right:0; top:50%; border-top:2px dashed #25253a59; }
@@ -211,20 +210,18 @@ input.field:focus, textarea.field:focus, select.field:focus, .num:focus-within {
   [data-scene] > :nth-child(2) { transition-delay:.12s; }
   [data-scene] > :nth-child(3) { transition-delay:.24s; }
   [data-wait] > * { opacity:0; translate:0 44px; }
-  [data-wait] .dots i, [data-wait] .drop em, [data-wait] .marker, [data-wait] .answer, [data-wait] .fix { opacity:0; }
+  [data-wait] .dots i, [data-wait] .drop em, [data-wait] .answer, [data-wait] .fix { opacity:0; }
   /* Five people start. Three drop away. */
   @keyframes leave { from { background:var(--b); border-color:var(--b); } 60% { translate:0 7px; } }
   [data-seen] .dots i { animation:pop .4s cubic-bezier(.2,.8,.2,1) calc(.35s + var(--r) * .45s + var(--i) * .07s) backwards; }
   [data-seen] .dots .lost { animation:pop .4s cubic-bezier(.2,.8,.2,1) calc(.35s + var(--r) * .45s + var(--i) * .07s) backwards, leave .7s ease 1.9s backwards; }
   @keyframes ask { from { opacity:0; scale:.5; rotate:10deg; } 60% { scale:1.15; } }
   [data-seen] .drop em { animation:ask .6s cubic-bezier(.2,.8,.2,1) 2.5s backwards; }
-  /* A pin lands on the amount, then Maya explains. */
-  @keyframes pinned { from { opacity:0; translate:0 -34px; } 60% { translate:0 3px; } }
+  /* The amount is highlighted, then Maya explains. */
   @keyframes mark { from { background-size:0 100%; } }
   [data-seen] .under { background:linear-gradient(var(--sun), var(--sun)) no-repeat left/100% 100%; animation:mark .5s ease .6s backwards; }
-  [data-seen] .marker { animation:pinned .5s cubic-bezier(.2,.8,.2,1) 1.1s backwards; }
-  [data-seen] .answer { animation:land .6s cubic-bezier(.2,.7,.2,1) 1.6s backwards; }
-  [data-seen] .fix { animation:land .6s cubic-bezier(.2,.7,.2,1) 2.2s backwards; }
+  [data-seen]   [data-seen] .answer { animation:land .6s cubic-bezier(.2,.7,.2,1) 1.2s backwards; }
+  [data-seen] .fix { animation:land .6s cubic-bezier(.2,.7,.2,1) 1.8s backwards; }
   [data-seen].steps b { animation:pop .45s cubic-bezier(.2,.8,.2,1) backwards; }
   [data-seen].steps h3:nth-child(2) b { animation-delay:.25s; }
   [data-seen].steps h3:nth-child(3) b { animation-delay:.5s; }
@@ -257,3 +254,71 @@ input.field:focus, textarea.field:focus, select.field:focus, .num:focus-within {
   .banner, .walletblue, .sampleBand { box-shadow:4px 4px 0 var(--ink); }
   .stage { box-shadow:4px 4px 0 #25253a1a; }
 }
+
+/* ---------- Forms: worksheets, not paperwork ---------- */
+/* Pages where someone works through steps sit on dotted paper. */
+.page:has(.prompt) { background:radial-gradient(#25253a1c 1.1px, transparent 1.3px) 0 0/22px 22px, var(--paper); }
+.prompt { position:relative; }
+.prompt h1 { display:block; width:fit-content; margin-inline:auto; padding-bottom:.16em;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 18' preserveAspectRatio='none'%3E%3Cpath d='M3 12C50 3 90 15 140 8s100-5 157 3' fill='none' stroke='%23f2c96d' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat center bottom/72% .2em; }
+.prompt p { margin-top:10px; }
+
+/* The part to fill in is one sheet. */
+.prompt ~ .two:not(.form) > .stack, .prompt ~ .two:not(.form) > .card.stack { background:#fff; border:var(--edge); border-radius:24px; padding:26px; box-shadow:7px 7px 0 var(--mint); }
+@container (min-width:851px) {
+  .form > .stack:first-child { background:#fff; border:var(--edge); border-radius:24px; padding:32px; box-shadow:8px 8px 0 var(--mint); }
+  .prompt ~ .two:not(.form) > .stack, .prompt ~ .two:not(.form) > .card.stack { padding:30px; }
+  /* Small drawings either side of the question. */
+  .prompt::before, .prompt::after { content:""; position:absolute; top:34px; width:46px; height:46px; background:no-repeat center/contain; pointer-events:none; }
+  .prompt::before { left:6%; rotate:-10deg; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 3c2 14 6 21 29 29-23 8-27 15-29 29-2-14-6-21-29-29 23-8 27-15 29-29z' fill='%23ff8d78' stroke='%2325253a' stroke-width='2.5' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  .prompt::after { right:6%; top:48px; rotate:8deg; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='24' cy='26' r='17' fill='%2391cdb5' stroke='%2325253a' stroke-width='2.5'/%3E%3Cpath d='M44 50c6-2 10-6 12-12M50 58c5-1 8-3 10-6' fill='none' stroke='%2325253a' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E"); }
+}
+
+/* Labels and fields */
+.label, .accessGroup legend, .nlabel { font-weight:680; font-size:14.5px; }
+.label::before, .accessGroup legend::before { content:""; display:inline-block; width:7px; height:7px; margin:0 8px 1px 0; background:var(--b); rotate:45deg; }
+.stack > div:nth-of-type(3n+2) > .label::before { background:var(--coral); }
+.stack > div:nth-of-type(3n) > .label::before { background:var(--mint); }
+input.field, textarea.field, select.field, .field.num, .copyLine input { border:var(--edge); background-color:#fffdf8; box-shadow:0 2.5px 0 #25253a2b; }
+input.field:hover, textarea.field:hover, select.field:hover { background-color:#fff; }
+input.field:focus, textarea.field:focus, select.field:focus, .num:focus-within { outline:none; border-color:var(--ink); background-color:#fff; box-shadow:4px 4px 0 var(--sun); translate:-1px -1px; }
+input.field::placeholder, textarea.field::placeholder { color:#8d8a80; }
+.field + small, .num small { color:var(--g); }
+[aria-invalid="true"], [aria-invalid="true"]:focus { border-color:#b3202b; box-shadow:4px 4px 0 #ffd0c7; }
+.num small { font-weight:600; padding:3px 9px; border-radius:99px; background:var(--tint); color:var(--deep); }
+
+/* Ticks and choices drawn to match */
+.check input, .option input, .access input { appearance:none; -webkit-appearance:none; width:24px; height:24px; margin:0; flex:none; display:grid; place-content:center; border:var(--edge); border-radius:8px; background:#fff; cursor:pointer; transition:background-color .15s, scale .15s; }
+.option input, .access input { border-radius:50%; }
+.access input { margin-top:1px; }
+.check input:checked, .option input:checked, .access input:checked { background:var(--b); }
+.check input:checked::after { content:""; width:12px; height:6px; border:solid #fff; border-width:0 0 2.5px 2.5px; rotate:-45deg; translate:0 -2px; }
+.option input:checked::after, .access input:checked::after { content:""; width:9px; height:9px; border-radius:50%; background:#fff; }
+.check input:active, .option input:active, .access input:active { scale:.88; }
+.check input:disabled, .option input:disabled, .access input:disabled { opacity:.5; cursor:not-allowed; }
+.check, .option, .access { border:var(--edge); background:#fffdf8; box-shadow:0 2.5px 0 #25253a2b; }
+.option { min-height:54px; font-weight:620; }
+.check:has(:checked), .option:has(:checked), .access:has(:checked) { box-shadow:4px 4px 0 var(--b); translate:-1px -1px; }
+
+/* Things beside the form: a pinned picture and a receipt. */
+.form > aside.card:not(.budget) { position:relative; overflow:visible; border:var(--edge); box-shadow:6px 6px 0 var(--coral); }
+.form > aside.card:not(.budget)::before { content:""; position:absolute; top:-13px; left:50%; width:96px; height:26px; translate:-50%; rotate:-3deg; background:#f2c96dd9; border-left:2px dashed #ffffffb3; border-right:2px dashed #ffffffb3; }
+.thumb { border:var(--edge); border-radius:14px; }
+.upload { border-style:dashed; }
+.budget { border:var(--edge); background:#fffaf0; box-shadow:6px 6px 0 var(--sun); border-radius:6px 6px 20px 20px; border-top:6px solid var(--ink); }
+.budget .hr { height:0; background:none; border-top:2px dashed #25253a59; }
+.budget .between b { font-variant-numeric:tabular-nums; }
+.budget h3, .budget > b:first-child { letter-spacing:-.02em; }
+@container (min-width:851px) {
+  .form > aside.card:not(.budget) { rotate:1.2deg; }
+  .budget { rotate:-1deg; }
+}
+
+/* The prediction someone already gave reads like a note. */
+.prompt ~ .two .card.tight { background:#fff8e0; border:var(--edge); border-radius:4px 16px 16px 16px; box-shadow:3px 3px 0 #25253a26; }
+@container (max-width:850px) {
+  .prompt ~ .two:not(.form) > .stack, .prompt ~ .two:not(.form) > .card.stack { padding:18px; box-shadow:5px 5px 0 var(--mint); margin-right:5px; }
+  .form > aside.card:not(.budget), .budget { margin-right:6px; }
+  .form > aside.card:not(.budget) { margin-top:12px; }
+}
+@media (prefers-reduced-motion:reduce) { input.field:focus, textarea.field:focus, select.field:focus, .num:focus-within, .check:has(:checked), .option:has(:checked), .access:has(:checked) { translate:none; } }

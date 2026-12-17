@@ -62,7 +62,7 @@ export default function Home() {
             <div className="slip tilt">
               <div className="between"><b>Payment setup</b><small>Example attempt</small></div>
               <div className="hr" />
-              <div className="between"><span>Channel funding</span><b><span className="under">1,000 CKB<i className="marker" aria-hidden="true" /></span></b></div>
+              <div className="between"><span>Channel funding</span><b><span className="under">1,000 CKB</span></b></div>
               <div className="between"><span>Network fee</span><b>0.0001 CKB</b></div>
               <div className="answer"><span className="avatar av1" aria-hidden="true">MA</span><div><b>Maya · First attempt</b><div className="quote">“I thought I’d lose the whole 1,000 CKB.”</div></div></div>
               <div className="fix"><b>What to change</b><p>Show how much stays spendable next to the actual fee.</p></div>
