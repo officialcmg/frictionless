@@ -203,7 +203,7 @@ Final read-only check on 17 December 2026 confirmed that both services were runn
 
 ## Offline tester settlement · 17 December 2026
 
-The API still limited payments to three test accounts during this check. The grant worker stopped before the [single peer transfer](../infra/TESTNET-FUNDS.md). With three ready channels, no pending openings and no outstanding transfers, the old peer writer stopped. Railway recorded an offline volume backup of 832 MB before the one replacement started from `70507e6`.
+The API still limited payments to three test accounts during this check. The grant worker stopped before the [single peer transfer](../infra/TESTNET-FUNDS.md). With three ready channels, no pending openings and no outstanding transfers, the old peer writer stopped. Railway recorded an offline volume backup of 832 MB before the one replacement started from `3bac63c`.
 
 The replacement matched the previous stock Fiber 0.10.1 binary checksum, identity, testnet chain, funding lock, storage volume, TCP endpoint and all three channel IDs, funding outpoints and balances. All three returned ready. Native auto-accept stayed at zero. Both application approval modes and peer confirmation were enabled. Both services dropped their single-pilot flags. The grant worker resumed from the same volume with one completed journal entry and no outstanding grants.
 
