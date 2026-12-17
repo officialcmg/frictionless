@@ -76,7 +76,7 @@ function Intro({ study, path, reload }: { study: Data; path: string; reload: () 
         <Row label="For a documented attempt">{ckb(study.reward)} test CKB</Row>
         {study.followUpReward && <Row label="Optional follow-up, if asked">{ckb(study.followUpReward)} test CKB</Row>}
         <TestnetNote />
-        {!user?.payments && <p><b>Payments are still being tested.</b> Your reward is recorded as owed once the researcher accepts your attempt, but it can’t be paid out yet.</p>}
+        {user && !user.payments && <p><b>Payments are still being tested.</b> Your reward is recorded as owed once the researcher accepts your attempt, but it can’t be paid out yet.</p>}
         <Line />
         <h3>Before you start</h3>
         {study.experience && <p>This study is for people who are: {study.experience}</p>}
