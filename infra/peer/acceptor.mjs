@@ -34,6 +34,9 @@ export function internal(url, token) {
   }
 }
 
+// Only an explicit, correlated refusal is distinct from losing the RPC reply.
+export class RpcRefusal extends Error {}
+
 export function rpc(url) {
   return async (method, params = []) => {
     const response = await fetch(url, {
@@ -44,6 +47,16 @@ export function rpc(url) {
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
     })
     const data = await response.json()
+    if (
+      response.ok &&
+      data.jsonrpc === '2.0' &&
+      data.id === 1 &&
+      !Object.hasOwn(data, 'result') &&
+      Number.isInteger(data.error?.code) &&
+      typeof data.error.message === 'string' &&
+      !/timed? ?out|deadline|transport|connection|lost reply|internal error/i.test(data.error.message)
+    )
+      throw new RpcRefusal('Peer refused request')
     if (!response.ok || data.error || !Object.hasOwn(data, 'result')) throw Error('RPC unavailable')
     return data.result
   }
@@ -119,12 +132,51 @@ export function acceptor({
   async function reconcile(pending, history, tracked) {
     const update = db.prepare('UPDATE attempts SET tracking=? WHERE temporaryId=?')
     for (const { node, temporaryId, channelId, tracking } of tracked) {
-      const matches = [...pending, ...history].filter((c) => c.channel_id === channelId)
+      const all = [...pending, ...history]
+      if (tracking === 'refused') {
+        // No final ID was returned. Keep the tombstone, never call accept again.
+        if (!all.some((c) => c.channel_id === temporaryId)) update.run('released', temporaryId)
+        continue
+      }
+      const matches = all.filter((c) => c.channel_id === channelId)
+      if (matches.some((c) => normalize(c.pubkey) !== node)) {
+        update.run('ambiguous', temporaryId)
+        continue
+      }
+      const closing =
+        matches.length &&
+        matches.every(
+          (c) =>
+            c.state.state_name === 'Closed' && !/FUNDING_ABORTED|ABANDONED/.test(c.state.state_flags ?? ''),
+        )
+      const funded = matches.some(
+        (c) =>
+          c.channel_outpoint ||
+          ['AwaitingChannelReady', 'ChannelReady', 'ShuttingDown'].includes(c.state.state_name),
+      )
+      if (tracking === 'funded' || tracking === 'reporting' || tracking === 'closing' || funded) {
+        // Persist evidence before sending. Retry missed notifications in order, even across restart.
+        try {
+          if (tracking !== 'funded' && tracking !== 'closing') {
+            update.run('reporting', temporaryId)
+            if ((await api('funded', { node, temporaryId })).ok !== true) throw Error()
+            update.run('funded', temporaryId)
+          }
+          if (closing || tracking === 'closing') {
+            update.run('closing', temporaryId)
+            if ((await api('closed', { node, temporaryId })).ok !== true) throw Error()
+            update.run('closed', temporaryId)
+          }
+        } catch {
+          console.warn('Channel lifecycle notification pending')
+        }
+        continue
+      }
+      // Older journals used protected for both outpoints and ambiguous observations.
+      if (tracking === 'protected') continue
       if (
         matches.some(
           (c) =>
-            normalize(c.pubkey) !== node ||
-            c.channel_outpoint ||
             !['NegotiatingFunding', 'CollaboratingFundingTx', 'SigningCommitment', 'Closed'].includes(
               c.state.state_name,
             ),
@@ -176,7 +228,7 @@ export function acceptor({
     for (const id of denied) if (!ids.has(id)) denied.delete(id)
     const tracked = db
       .prepare(
-        "SELECT * FROM attempts WHERE channelId IS NOT NULL AND notified=1 AND tracking IN ('new','seen','missing')",
+        "SELECT * FROM attempts WHERE tracking='refused' OR (channelId IS NOT NULL AND notified=1 AND tracking NOT IN ('ended','closed','ambiguous'))",
       )
       .all()
     if (!candidates.length && !tracked.length) return
@@ -185,7 +237,9 @@ export function acceptor({
     if (!candidates.length) return
     const opening = new Set(
       [...pending, ...live]
-        .filter((c) => !waiting(c) && !['Closed', 'ChannelReady'].includes(c.state.state_name))
+        .filter(
+          (c) => !waiting(c) && !['Closed', 'ChannelReady', 'ShuttingDown'].includes(c.state.state_name),
+        )
         .map((c) => c.channel_id),
     )
     const byNode = new Map()
@@ -195,13 +249,18 @@ export function acceptor({
       if (!byNode.has(node)) byNode.set(node, new Set())
       byNode.get(node).add(ch.channel_id)
     }
-    for (const row of db.prepare('SELECT node,temporaryId FROM attempts WHERE channelId IS NULL').all()) {
+    for (const row of db
+      .prepare("SELECT node,temporaryId FROM attempts WHERE channelId IS NULL AND tracking != 'released'")
+      .all()) {
       if (!byNode.has(row.node)) byNode.set(row.node, new Set())
       byNode.get(row.node).add(row.temporaryId)
     }
     // A lost accept response is never retried. Reserve its slot until an operator reconciles it.
     let count =
-      opening.size + db.prepare('SELECT count(*) AS n FROM attempts WHERE channelId IS NULL').get().n
+      opening.size +
+      db
+        .prepare("SELECT count(*) AS n FROM attempts WHERE channelId IS NULL AND tracking != 'released'")
+        .get().n
     for (const c of candidates) {
       if (count >= 3) return
       const temporaryId = c.channel_id,
@@ -241,12 +300,20 @@ export function acceptor({
       )
         continue
       count++
-      const { channel_id: channelId } = await fiber('accept_channel', [
-        {
-          temporary_channel_id: temporaryId,
-          funding_amount: '0x' + BigInt(decision.funding).toString(16),
-        },
-      ])
+      let channelId
+      try {
+        const reply = await fiber('accept_channel', [
+          {
+            temporary_channel_id: temporaryId,
+            funding_amount: '0x' + BigInt(decision.funding).toString(16),
+          },
+        ])
+        channelId = reply.channel_id
+      } catch (error) {
+        if (!(error instanceof RpcRefusal)) throw error
+        db.prepare("UPDATE attempts SET tracking='refused' WHERE temporaryId=?").run(temporaryId)
+        continue
+      }
       if (!hash(channelId) || channelId === temporaryId) throw Error('Uncertain acceptance')
       db.prepare('UPDATE attempts SET channelId=? WHERE temporaryId=?').run(channelId, temporaryId)
       if (!byNode.has(node)) byNode.set(node, new Set())

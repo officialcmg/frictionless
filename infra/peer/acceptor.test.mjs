@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { acceptor } from './acceptor.mjs'
+import { acceptor, RpcRefusal, rpc } from './acceptor.mjs'
 
 const id = (i) => '0x' + i.toString(16).padStart(64, '0')
 const node = (i) => '02' + id(i).slice(2)
@@ -31,6 +31,7 @@ function fixture(t) {
     if (method === 'list_channels') return { channels: arg.only_pending ? state.rows : (state.history ?? []) }
     assert.equal(method, 'accept_channel')
     state.accepts.push(arg)
+    if (state.refused) throw new RpcRefusal()
     if (state.timeout) throw Error('lost reply')
     return { channel_id: id(100 + state.accepts.length) }
   }
@@ -54,6 +55,10 @@ function fixture(t) {
     }
     if (path === 'ended') {
       ;(state.ends ??= []).push(body)
+      return { ok: !state.lost }
+    }
+    if (['funded', 'closed'].includes(path)) {
+      ;(state.lifecycle ??= []).push({ path, ...body })
       return { ok: !state.lost }
     }
     assert.equal(path, 'accepted')
@@ -257,4 +262,92 @@ test('single pilot accepts only the specified node once, including after restart
   await f.service.poll()
   assert.equal(f.accepts.length, 1)
   assert.equal(f.checks.length, 1)
+})
+
+test('only correlated JSON-RPC refusals are definite', async (t) => {
+  let reply = { jsonrpc: '2.0', id: 1, error: { code: -32602, message: 'Invalid params' } }
+  t.mock.method(globalThis, 'fetch', async () => Response.json(reply))
+  const call = rpc('http://127.0.0.1')
+  await assert.rejects(call('accept_channel'), RpcRefusal)
+  for (const fields of [
+    { id: 2 },
+    { error: { code: -32000, message: 'Request timeout' } },
+    { result: null },
+    { error: {} },
+  ]) {
+    const original = reply
+    reply = { ...original, ...fields }
+    await assert.rejects(call('accept_channel'), (e) => !(e instanceof RpcRefusal))
+    reply = original
+  }
+})
+test('refusals release slots only once absent from pending and history, keeping tombstones', async (t) => {
+  const f = fixture(t)
+  f.refused = true
+  f.rows = [1, 2, 3, 4].map(pending)
+  await f.service.poll()
+  f.restart()
+  f.refused = false
+  await f.service.poll()
+  assert.equal(f.accepts.length, 3)
+  f.history = f.rows.slice(0, 3)
+  f.rows = [pending(4)]
+  await f.service.poll()
+  assert.equal(f.accepts.length, 3)
+  f.history = []
+  await f.service.poll()
+  f.rows = [1, 2, 3].map(pending)
+  await f.service.poll()
+  assert.equal(f.accepts.length, 4)
+  assert.equal(f.accepts[3].temporary_channel_id, id(4))
+})
+test('lost accept replies retain all three slots after disappearance', async (t) => {
+  const f = fixture(t)
+  f.timeout = true
+  for (const i of [1, 2, 3]) {
+    f.rows = [pending(i)]
+    await assert.rejects(f.service.poll())
+  }
+  f.restart()
+  f.timeout = false
+  f.rows = [pending(4)]
+  await f.service.poll()
+  assert.equal(f.accepts.length, 3)
+})
+test('shutting down channels do not occupy opening slots', async (t) => {
+  const f = fixture(t)
+  f.history = [4, 5, 6].map((i) => ({ ...pending(i), state: { state_name: 'ShuttingDown' } }))
+  await f.service.poll()
+  assert.equal(f.accepts.length, 1)
+})
+test('funded and closed are delivered in order, including lost replies and restarts', async (t) => {
+  const f = fixture(t)
+  await f.service.poll()
+  f.rows = []
+  f.history = [{ ...opening(), state: { state_name: 'ChannelReady' }, channel_outpoint: id(55) }]
+  f.lost = true
+  await f.service.poll()
+  f.restart()
+  f.lost = false
+  await f.service.poll()
+  await f.service.poll()
+  f.history[0].state = { state_name: 'ShuttingDown' }
+  await f.service.poll()
+  f.history[0].state = { state_name: 'Closed', state_flags: 'COOPERATIVE' }
+  f.lost = true
+  await f.service.poll()
+  f.restart()
+  f.lost = false
+  f.history = []
+  await f.service.poll()
+  await f.service.poll()
+  assert.deepEqual(
+    f.lifecycle,
+    ['funded', 'funded', 'closed', 'closed'].map((path) => ({
+      path,
+      node: '0x' + node(1),
+      temporaryId: id(1),
+    })),
+  )
+  assert.equal(f.ends, undefined)
 })

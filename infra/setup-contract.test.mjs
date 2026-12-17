@@ -110,10 +110,24 @@ test('real local API: signed grant before broadcast, both channel roles and fina
   await service.poll()
   await service.poll()
   assert.deepEqual(results, [60000000000n, 10000000000n])
+  const tmp = (await read()).temporary_id
   history[0].state = { state_name: 'Closed', state_flags: 'FUNDING_ABORTED' }
   rows.length = 0
   await service.poll()
   assert.equal((await read()).temporary_id, null)
+  assert.ok(tmp)
+  const payRow = async () =>
+    (await server.pool.query("select * from payment_setups where kind='pay' and node_id=$1", [researcher]))
+      .rows[0]
+  const payId = (await payRow()).temporary_id
+  assert.ok(payId)
+  history[1].state = { state_name: 'ChannelReady' }
+  await service.poll()
+  assert.equal((await payRow()).channel_id, payId)
+  history[1].state = { state_name: 'Closed', state_flags: 'COOPERATIVE' }
+  await service.poll()
+  assert.equal((await payRow()).channel_id, null)
+  assert.equal((await payRow()).temporary_id, null)
   assert.equal(
     (await channels('check', { node: tester, temporaryId: hash(), fundingAmount: '10000000000' })).accept,
     true,
