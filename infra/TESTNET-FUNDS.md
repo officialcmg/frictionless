@@ -7,6 +7,7 @@ Use this wallet for the Frictionless Railway peer and channel setup for our own 
 | 17 Dec 2026 | Incoming deposit for node setup | +100,000 | 0 | 100,000 |
 | 17 Dec 2026 | One plain cell for the tester-initiated channel trial | −225 | 0.00000464 | 99,774.99999536 |
 | 17 Dec 2026 | One plain cell for the creator’s private channel setup | −1,000 | 0.00000464 | 98,774.99999072 |
+| 17 Dec 2026 | One automatic grant for the isolated tester pilot | −225 | 0.00000464 | 98,549.99998608 |
 
 The peer's earlier 10,000 test CKB faucet grant is separate. The first two tester-initiated negotiations ended without settlement. The [verified private channel](../docs/PEER-PROOF.md#verified-private-channel--17-december-2026) used existing balances only.
 

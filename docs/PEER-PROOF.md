@@ -141,3 +141,26 @@ Railway project Frictionless, service fiber-peer, one replica, sleep disabled, r
 Initial deploy used `railway up . --path-as-root -s fiber-peer --detach` from [infra/peer](../infra/peer) linked to this project. Do not upload the repository root. For GitHub deployments use officialcmg/frictionless branch main, root /infra/peer and watch /infra/peer/** once those files exist on main. Do not run both a webhook and a separate deploy action.
 
 See the [testnet funding record](../infra/TESTNET-FUNDS.md) for the grant wallet scope. Node funding does not authorize another channel attempt, reward payments, closures or mainnet use. Never treat the probe’s sample numbers as authorization.
+
+## Single tester pilot · 17 December 2026
+
+The grant service started locked on its own volume. The peer had two ready channels, no pending openings and no pending transfers. Railway recorded a backup before maintenance and another with the old deployment stopped at 02:24:09 UTC. The offline snapshot referenced 813 MB. After one restart, the stock Fiber 0.10.1 executable checksum, peer identity, funding lock, proxy, volume, channel IDs, funding outpoints and balances matched the baseline. Both channels were ready with no pending transfers. The pilot locks allow one specified grant and one specified tester node. Researcher acceptance remained disabled.
+
+The new account used a separate browser profile. Before allowlisting, both payments and setup were off. Once enabled, the same account signed out and signed back in using the ordinary email and signature flow. No wallet funding action was required. These are pilot timings, including operator checks where noted.
+
+| Step | Observation |
+| --- | --- |
+| Creator opens a fresh draft | 5.747 s including loading My studies |
+| Enter brief, upload reference, save unlisted terms and capture budget | 3.596 s · [Budget](evidence/setup-pilot/01-budget.png) |
+| Creator balance | [99.6 sendable](evidence/setup-pilot/02-check.png) for a 401 test CKB maximum. A repeat balance check after reloading the same draft took 2.369 s. |
+| Review and publish | [Funding required](evidence/setup-pilot/03-funding-required.png) within 2.870 s, including capture and opening the tester account page. A repeat click with the known balance showed the block in 35 ms. No publish request reached the server. |
+| Tester logout | HTTP 200 in 0.634 s from the start of the logout check |
+| Repeat sign-in | About 14 s including browser startup, inbox delivery and wallet signature |
+| Grant queued | 02:29:55.632 UTC, with no node or channel |
+| Signed transaction saved | 02:30:26.896 UTC, 31.264 s after queueing, including the manual pilot identity check and unlock |
+| Grant confirmed | 02:30:40.626 UTC, 13.730 s after signing and 44.994 s after queueing |
+| Wallet check | [225 test CKB on-chain](evidence/setup-pilot/04-wallet.png), zero spendable in Fiber and no earnings activity. Setup reported open. |
+
+An independent testnet read verified a committed single-input transaction, exactly 225 CKB to the address derived from the verified tester identity, a 464 shannon fee and 98,549.99998608 CKB change back to the grant wallet. The worker did not require a node ID. The grant is separate from study compensation.
+
+The creator requested one participant, 300 per attempt and one 100 follow-up, plus a 1 CKB routing allowance. The previous two rewards had left the creator 301.4 CKB short. The draft stayed unpublished. No invitation, channel approval, automatic start, submission, acceptance or payout was observed in this run.
