@@ -134,6 +134,8 @@ export type Attempt = {
 export type Response = {
   id: string; number: number; name: string | null; outcome: "finished" | "stopped"; pinDescription: string; submittedAt: string; rewardState: RewardState; rewardId: string | null;
 };
+/** A row in the list of responses. `extra` is an answered follow-up, which has its own reward. */
+export type ResponseRow = Response & { extra: { amount: string; state: RewardState } | null };
 export type ResponseDetail = Response & {
   imageId: string; prediction: string; explanation: string; pin: Pin | null; reward: string;
   clarifications: { id: string; reason: string; note: string; reply: string | null; pin: Pin | null }[];

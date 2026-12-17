@@ -95,17 +95,22 @@ export function registerAttempts(app: FastifyInstance, pool: Pool, requireUser: 
   });
 
   app.get("/me/spending", async (request): Promise<Spending> => {
+    // Every piece of work that earns a reward: each attempt, and each answered follow-up at its own price.
     const { rows } = await pool.query(
-      `select s.id, v.name, v.reward::text as reward, count(*) filter (where ${rewardState} = 'received')::int as "paidCount",
-         count(*) filter (where ${rewardState} <> 'received')::int as awaiting
-       from studies s join study_versions v on v.id = s.current_version_id join attempts a on a.version_id = v.id and a.status = 'submitted'
-       where s.owner_id = $1 group by s.id, v.id order by max(a.submitted_at) desc`,
+      `with work as (
+         select a.version_id, v.reward::bigint as amount, ${rewardState} as state, a.submitted_at as at
+         from attempts a join study_versions v on v.id = a.version_id where a.status = 'submitted'
+         union all
+         select a.version_id, f.reward::bigint, ${followUpState}, f.replied_at
+         from follow_ups f join attempts a on a.id = f.attempt_id where f.reply is not null
+       )
+       select s.id, v.name, count(*) filter (where w.state = 'received')::int as "paidCount", count(*) filter (where w.state <> 'received')::int as awaiting,
+         coalesce(sum(w.amount) filter (where w.state = 'received'), 0)::text as paid, coalesce(sum(w.amount) filter (where w.state <> 'received'), 0)::text as unpaid
+       from studies s join study_versions v on v.id = s.current_version_id join work w on w.version_id = v.id
+       where s.owner_id = $1 group by s.id, v.id order by max(w.at) desc`,
       [await requireUser(request)],
     );
-    const sum = (key: "paidCount" | "awaiting") => rows.reduce((total, row) => total + BigInt(row.reward) * BigInt(row[key]), 0n).toString();
-    return {
-      paid: sum("paidCount"), needsApproval: sum("awaiting"),
-      studies: rows.map((r) => ({ id: r.id, name: r.name, paidCount: r.paidCount, awaiting: r.awaiting, paid: (BigInt(r.reward) * BigInt(r.paidCount)).toString() })),
-    };
+    const total = (key: "paid" | "unpaid") => rows.reduce((sum, row) => sum + BigInt(row[key]), 0n).toString();
+    return { paid: total("paid"), needsApproval: total("unpaid"), studies: rows.map(({ unpaid: _unpaid, ...study }) => study) };
   });
 }

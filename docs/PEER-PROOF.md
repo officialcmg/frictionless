@@ -96,9 +96,33 @@ The peer reported ChannelReady at 03:21:50.914, 103.796 seconds after confirmati
 
 Two isolated production browser profiles verified payment access. The creator published an unlisted, single-participant study with 300 test CKB per attempt and one optional 100 CKB follow-up. The 401 CKB budget check passed against 500 sendable. The tester passed the 500 CKB receive check, submitted, and created an invoice after acceptance.
 
-The creator selected Pay 300 once. The app showed “No Fiber route is currently available for this payment.” The tester remained at “Ready to be paid”. There was no quote, confirmation dialog, dispatch request, debit or fee. The reload-after-send and settlement checks remain untested. No retry was made.
+The creator selected Pay 300 once. The app showed “No Fiber route is currently available for this payment.” The tester remained at “Ready to be paid”. There was no quote, confirmation dialog, dispatch request, debit or fee. That run ended before dispatch.
 
-Both channels stayed private, enabled and ready with zero pending transfers. Creator send/receive stayed 500/0 and tester 0/500. The peer reported 1,000 ppm on both channels, equivalent to 0.3 CKB on 300 at that rate. This is not a measured payment fee. The app passed the invoice and fee cap without a routing hint. Test private last-hop discovery with an estimate only before considering a new payment.
+Both channels stayed private, enabled and ready with zero pending transfers. Creator send/receive stayed 500/0 and tester 0/500. The peer reported 1,000 ppm on both channels, equivalent to 0.3 CKB on 300 at that rate. This is not a measured payment fee. The next test used the same channels.
+
+## Settled reward · 17 December 2026
+
+On production build 807cbdc, two isolated profiles reloaded with caching disabled. The tester replaced the request for the same accepted attempt. The creator confirmed 300 test CKB once with an estimated and maximum fee of 0.3 CKB. A reload during dispatch showed “Checking payment…” with no second Pay button. The tester clicked “Check my balance”. The receipt report returned HTTP 200 about 4.32 seconds after confirmation began, including page reload and wallet checks. The creator showed Paid and the tester showed Received.
+
+| Endpoint | Send before | Receive before | Send after | Receive after |
+| --- | ---: | ---: | ---: | ---: |
+| Creator | 500 | 0 | 199.7 | 300.3 |
+| Tester | 0 | 500 | 300 | 200 |
+
+All amounts are test CKB. One send request returned HTTP 200. Activity showed one paid attempt. The creator debit of 300.3 less the tester credit of 300 gives an actual fee of 0.3. Both channel balances reconciled at the peer with zero pending transfers. The on-chain wallet balances were unchanged. Both channels stayed open.
+
+## Paid follow-up · 17 December 2026
+
+The creator asked one optional question on the same accepted attempt. The tester replied and created a separate invoice after acceptance. The confirmation showed 100 test CKB, an estimated and maximum fee of 0.1, and a maximum total of 100.1. One send request returned HTTP 200. After reload the creator saw Sent, then Paid after the tester checked their balance. The tester saw Received. Receipt confirmation took 6.034 seconds from the confirm action, including reload and wallet checks. There was no second Pay button.
+
+| Endpoint | Send before | Receive before | Send after | Receive after |
+| --- | ---: | ---: | ---: | ---: |
+| Creator | 199.7 | 300.3 | 99.6 | 400.4 |
+| Tester | 300 | 200 | 400 | 100 |
+
+Both original channels remained ready with no pending transfers. The 100.1 debit and 100 credit establish a 0.1 test CKB fee. The two rewards together cost 400.4 against the 401 cap. No additional channel or on-chain funding was needed. On-chain balances were unchanged.
+
+Reporting issue on build 807cbdc: the creator’s Study spending and Recent activity still showed 300 paid after reload. The response showed both rewards paid and the tester’s activity showed both credits. The spending query counts only base attempts.
 
 ## Reproduce the connection check
 

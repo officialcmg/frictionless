@@ -4,7 +4,7 @@ import { ArrowUpRight, Check, Clock3, Share2, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import type { Finding, Report, Response, ResponseDetail, Study } from "@frictionless/contracts";
+import { SHANNONS_PER_CKB, type Finding, type Report, type Response, type ResponseDetail, type ResponseRow, type Study } from "@frictionless/contracts";
 import { api } from "../api.ts";
 import { Capture } from "../capture.tsx";
 import { Modal, PayReward } from "../payments.tsx";
@@ -234,11 +234,13 @@ export const Payouts = ({ id }: { id: string }) => <Frame id={id} tab="payouts">
 
 function PayoutBody({ id, reward }: { id: string; reward: number }) {
   const { user } = useSession();
-  const responses = useData<Response[]>(`/studies/${id}/responses`);
+  const responses = useData<ResponseRow[]>(`/studies/${id}/responses`);
   const label = { in_review: "Awaiting your review", needs_reply: "Waiting for a reply", owed: "Accepted · Not paid yet", ready: "Ready to pay", sending: "Checking payment", received: "Paid" } as const;
   return (
     <Loader state={responses}>{(all) => {
-      const sum = (...states: Response["rewardState"][]) => `${(all.filter((r) => states.includes(r.rewardState)).length * reward).toLocaleString("en-US")} test CKB`;
+      const each = BigInt(reward) * SHANNONS_PER_CKB;
+      const rows = all.flatMap((r) => [{ person: r, amount: each, state: r.rewardState, extra: false }, ...(r.extra ? [{ person: r, amount: BigInt(r.extra.amount), state: r.extra.state, extra: true }] : [])]);
+      const sum = (...states: Response["rewardState"][]) => `${ckb(rows.filter((r) => states.includes(r.state)).reduce((total, r) => total + r.amount, 0n).toString())} test CKB`;
       return (
         <>
           <div className="card stack pad narrow">
@@ -248,11 +250,11 @@ function PayoutBody({ id, reward }: { id: string; reward: number }) {
             {!user?.payments && <p>Paying from Frictionless isn’t switched on yet. Accepted rewards stay on this list until they’re paid.</p>}
           </div>
           <div className="card narrow">
-            {all.map((r) => (
-              <div className="entry" key={r.id}>
+            {rows.map(({ person: r, amount, state, extra }) => (
+              <div className="entry" key={r.id + extra}>
                 <Avatar person={r} />
-                <div className="grow stack tight"><h3>{personName(r)}</h3><p>{reward.toLocaleString("en-US")} test CKB · {label[r.rewardState]}</p></div>
-                <Link className="link" href={`/studies/${id}/responses/${r.id}`}>View attempt<ArrowUpRight aria-hidden="true" /></Link>
+                <div className="grow stack tight"><h3>{personName(r)}</h3><p>{extra ? "Follow-up · " : ""}{ckb(amount.toString())} test CKB · {label[state]}</p></div>
+                <Link className="link" href={`/studies/${id}/responses/${r.id}`}>{user?.payments && state === "ready" ? "Pay" : "View attempt"}<ArrowUpRight aria-hidden="true" /></Link>
               </div>
             ))}
           </div>

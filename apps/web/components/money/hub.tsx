@@ -53,7 +53,7 @@ export function Overview() {
   const show = () => run(async () => setBalances(await (await connect()).balances()));
   const button = (
     <>
-      <button className="btn" disabled={busy} onClick={show}>{busy ? "Opening your wallet…" : balances ? "Refresh" : "Show balance"}</button>
+      <button className="btn" disabled={busy || !user} onClick={show}>{busy ? "Opening your wallet…" : balances ? "Refresh" : "Show balance"}</button>
       {busy && <button className="btn ghost" onClick={cancelConnect}>Cancel</button>}
     </>
   );

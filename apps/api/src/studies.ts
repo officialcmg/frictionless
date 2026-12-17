@@ -4,11 +4,11 @@ import type { FastifyInstance } from "fastify";
 import sharp, { type OutputInfo } from "sharp";
 import {
   budget, clarifyRequest, followUpRequest, draftProblems, emptyDraft, findingRequest, publishRequest, saveDraftRequest, SHANNONS_PER_CKB, studyDraft,
-  claimRequest, type Finding, type Invitation, type Listing, type PublicReport, type Report, type Response, type ResponseDetail, type Study, type StudySummary,
+  claimRequest, type Finding, type Invitation, type Listing, type PublicReport, type Report, type Response, type ResponseDetail, type ResponseRow, type Study, type StudySummary,
 } from "@frictionless/contracts";
 import { claimSlot, transaction, type Db, type Pool } from "@frictionless/db";
 import { HttpError, ids, isId, notFound, parse, type RequireUser } from "./http.ts";
-import { findFollowUp, rewardId, rewardState, toPin } from "./rewards.ts";
+import { findFollowUp, followUpState, rewardId, rewardState, toPin } from "./rewards.ts";
 
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const MAX_STUDIES = 50;
@@ -297,9 +297,12 @@ export function registerStudies(app: FastifyInstance, pool: Pool, requireUser: R
     id: row.id, number: row.number, name: row.name, outcome: row.outcome, pinDescription: row.pin_description, submittedAt: row.submitted_at, rewardState: row.reward_state, rewardId: row.reward_id,
   });
 
-  app.get("/studies/:id/responses", async (request): Promise<Response[]> => {
+  app.get("/studies/:id/responses", async (request): Promise<ResponseRow[]> => {
     const { versionId } = await ownPublished(pool, ids(request, "id").id, await requireUser(request));
-    return (await pool.query(`${responses} order by number`, [versionId])).rows.map(toResponse);
+    const { rows } = await pool.query(
+      `select r.*, f.reward::text as extra_amount, case when f.id is not null then ${followUpState} end as extra_state
+       from (${responses}) r left join follow_ups f on f.attempt_id = r.id and f.reply is not null order by r.number`, [versionId]);
+    return rows.map((row) => ({ ...toResponse(row), extra: row.extra_amount === null ? null : { amount: row.extra_amount, state: row.extra_state } }));
   });
 
   app.get("/studies/:id/responses/:attemptId", async (request): Promise<ResponseDetail> => {

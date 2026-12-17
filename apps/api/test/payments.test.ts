@@ -202,6 +202,12 @@ test("a follow-up is a separate, optional reward that starts only after the firs
   assert.equal((await o.payer.send("GET", path)).body.amount, "10000000000");
   const earnings = (await o.tester.send("GET", "/me/earnings")).body;
   assert.deepEqual([earnings.received, earnings.owed, earnings.rewards.length], [REWARD.toString(), "10000000000", 2]);
+  const spending = async () => { const { paid, needsApproval, studies: [study] } = (await o.payer.send("GET", "/me/spending")).body; return [paid, needsApproval, study.paidCount, study.awaiting, study.paid]; };
+  assert.deepEqual(await spending(), [REWARD.toString(), "10000000000", 1, 1, REWARD.toString()]);
+  await o.payer.send("POST", `${path}/send`, { paymentHash: r.paymentHash, fee: "1" });
+  await o.tester.send("POST", `${path}/report`, { paymentHash: r.paymentHash, status: "succeeded" });
+  assert.deepEqual(await spending(), ["40000000000", "0", 2, 0, "40000000000"]);
+  assert.deepEqual((await o.payer.send("GET", `${o.study}/responses`)).body[0].extra, { amount: "10000000000", state: "received" });
 });
 
 test("saying no to a follow-up leaves the first reward alone", async () => {

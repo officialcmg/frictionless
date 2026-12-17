@@ -207,6 +207,15 @@ test("a paid follow-up, from question to reward, then a shared report", async ({
   await owner.getByRole("button", { name: "Confirm payment" }).click();
   await expect(owner.getByText("Your wallet says 100 test CKB was sent.")).toBeVisible();
   await shot(owner, "f5-both");
+  await tester.getByRole("button", { name: "Check my balance" }).click();
+  await expect(tester.getByText("It’s in your payment balance.")).toBeVisible();
+  // Every total counts the follow-up as well as the first reward.
+  await owner.goto("/payments/spending");
+  await expect(owner.getByText("400 CKB", { exact: true }).first()).toBeVisible();
+  await expect(owner.getByText("2 paid · 0 awaiting approval")).toBeVisible();
+  await owner.goto(`/studies/${studyId}/payouts`);
+  await expect(owner.getByText("400 test CKB", { exact: true })).toBeVisible();
+  await expect(owner.getByText("Follow-up · 100 test CKB · Paid")).toBeVisible();
 
   await owner.goto(`/studies/${studyId}`);
   await owner.getByRole("button", { name: "Add a finding" }).click();
