@@ -177,10 +177,26 @@ On 17 December 2026 the creator revised the same unlisted draft to one 70 test C
 | Activation to opened acknowledgement | 46.069 s. The tester did not press Start again. |
 | Opened to place claimed | 1.869 s. The [prediction page](evidence/setup-pilot/09-started.png) appeared automatically. The claim succeeded 47.938 s after activation. |
 | Prediction and feedback | 1.530 s from entering the scripted prediction through the [response](evidence/setup-pilot/10-response.png) to server acknowledgement. The app prepared a request 3.088 s later. [Submission](evidence/setup-pilot/11-sent.png) did not send funds. |
-| Creator review | 4.601 s to open Responses and [review the attempt](evidence/setup-pilot/12-review.png). The server returned in_review with no reward ID. Automatic approval review blocked the acceptance click as a possible duplicate. No acceptance or payout was recorded. |
+| Creator review | 4.601 s to open Responses and [review the attempt](evidence/setup-pilot/12-review.png). The server returned in_review with no reward ID. After an initial duplicate-action warning, a fresh server check confirmed that the attempt was still pending. |
+| Creator acceptance | One acceptance returned HTTP 200. [Pay 70 test CKB](evidence/setup-pilot/13-accepted.png) appeared 1.098 s after the click. No further tester interaction was needed. The creator stopped without paying. |
+| Hard reload of both profiles | The creator still saw Pay 70 test CKB and the API reported ready. The tester saw that no further action was required. The browser trace recorded one acceptance and zero sends. |
 
-Read-only checks found three channels and no pending openings. The pilot channel was ready with 500 CKB inbound, zero outbound and zero pending transfers. The funding transaction created a 700 CKB output. Its 710 shannon fee split into 464 for the tester and 246 for the peer. A separate 62 CKB reserve transaction cost 9,280 shannons. The tester retained 62.99990256 CKB on-chain. The peer retained 8,699.99999262 CKB. This confirms setup and submission only. No payment route was exercised for this account.
+The test opened within 103.398 s of starting the timer immediately before ticking both consent boxes. This is an upper bound including the manual pilot unlock and screenshot capture. The place was claimed at 100.370 s. The only setup prompt after Start test was “Activate Fiber payments?” with the Activate button. At login, the tester had entered an email, entered the emailed code and approved “Sign this message?” for sign-in. No extra emailed code or daily-limit prompt appeared during Start test. The grant was already confirmed, so this run did not exercise the waiting screen. The tester saw “Feedback sent.” with “You’re all done” underneath. A payment request prepared automatically is not a payout.
+
+The biggest delay was the wait around wallet activation. The pilot operator check accounts for some of it. The study screenshot also depicts a sample 1,000 CKB action, distinct from the actual 100 CKB channel approval. For a demonstration, label that image as sample study content so the two amounts are easy to distinguish.
+
+Read-only checks found three channels and no pending openings. The pilot channel was ready with 500 CKB inbound, zero outbound and zero pending transfers. The funding transaction created a 700 CKB output. Its 710 shannon fee split into 464 for the tester and 246 for the peer. A separate 62 CKB reserve transaction cost 9,280 shannons. The tester retained 62.99990256 CKB on-chain. The peer retained 8,699.99999262 CKB. No payment route was exercised for this account.
 
 ### Local recovery checks
 
 17 December 2026. The local grant, peer and stock-node suites passed 34 checks. The local API and disposable PostgreSQL suite passed 17, including the adapter contract. Explicit refusals stop consuming slots only once absent from both channel lists. Ambiguous accepts remain held. ShuttingDown does not count as an opening. The peer records and retries funded and closed notifications in order. Rejected grants reuse saved bytes with a live input. A spent input quarantines the grant and releases the worker for another lease. These changes were tested locally after the pilot and were not deployed.
+
+### Peer confirmation readiness
+
+On 17 December 2026 a read-only lookup on the running testnet peer returned exactly `Success` and the matching payment hash for both earlier settled rewards (300 and 100 test CKB). No identifiers or preimages are recorded here. These lookups concerned the earlier paid study only.
+
+The local peer image includes a separate two-second poller behind `CONFIRM_PAYMENTS=true`. It reads up to 20 dispatched hashes from the authenticated pending route. Only a matching hash with status `Success` can trigger a settlement notice. An unavailable RPC or lost notice leaves the API in charge of the next poll. It never initiates a payment.
+
+38 local infrastructure checks and 34 local API and PostgreSQL checks passed with zero skips. They covered failed, unknown and in-flight results, wrong hashes, duplicate entries, lost replies, overlapping ticks, unavailable API, a working acceptor during the outage, and idempotent settlement. The Linux peer image built locally. No additional restart or deployment took place. Automatic receipt confirmation remains unverified end to end on the live service.
+
+Final read-only check on 17 December 2026 confirmed that both services were running with their single-pilot locks, identity files and journals in place. Researcher channel acceptance and automatic peer confirmation were off. The final infrastructure rerun passed 38 of 38 checks.
