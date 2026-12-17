@@ -13,7 +13,7 @@ type Session = {
   signIn: () => void;
   signOut: () => void;
   /** Opens the person's own wallet for a payment step. Rejects if it can't open or they cancel. */
-  connect: () => Promise<FundsWallet>;
+  connect: (options?: { /** For work nobody asked for right now: never interrupts, and never shows a sign-in window. */ quiet?: boolean }) => Promise<FundsWallet>;
   cancelConnect: () => void;
   setName: (name: string) => void;
 };
@@ -62,13 +62,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const waiting = useRef<((error: Error) => void) | null>(null);
   const cancelConnect = useCallback(() => { waiting.current?.(new Error("Cancelled. Nothing was sent.")); waiting.current = null; }, []);
   const identity = user?.identity;
-  const connect = useCallback(async () => {
+  const connect = useCallback(async ({ quiet = false } = {}) => {
     if (!identity) throw new Error("Sign in to continue.");
+    if (quiet && waiting.current) throw new Error("The wallet is busy.");
     cancelConnect();
     await load().catch(() => { throw new Error(NOT_LOADED); });
     return new Promise<FundsWallet>((resolve, reject) => {
       waiting.current = reject;
-      setStep({ kind: "connect", attempt: ++attempts.current, identity, done: (wallet) => { waiting.current = null; resolve(wallet); }, fail: reject });
+      setStep({ kind: "connect", attempt: ++attempts.current, identity, quiet, done: (wallet) => { waiting.current = null; resolve(wallet); }, fail: (error) => { waiting.current = null; reject(error); } });
     });
   }, [identity, load, cancelConnect]);
 

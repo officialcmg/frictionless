@@ -129,6 +129,8 @@ export type Attempt = {
   imageId: string; reward: string; prediction: string | null; rewardState: RewardState | null; rewardId: string | null;
   clarification: { id: string; reason: "pin" | "explanation" | "other"; note: string } | null;
   followUp: FollowUp | null;
+  /** Whether a payment request is already waiting for each reward that hasn't been accepted yet. */
+  prepared: { attempt: boolean; followUp: boolean };
 };
 /** Shown to researchers: the tester's own display name, or null to show their number. */
 export type Response = {

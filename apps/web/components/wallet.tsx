@@ -10,7 +10,8 @@ import type { Channel, FundsWallet, Quote, WalletProps } from "./wallet-types.ts
 type Approve = (quote: Quote) => Promise<boolean>;
 const friendly = (problem: unknown, fallback: string) => friendlyKeyWayError(problem instanceof Error ? problem.message : fallback);
 const toHex = (value: bigint): `0x${string}` => `0x${value.toString(16)}`;
-const DAY_SECONDS = 86_400;
+// Long enough for a researcher to get to it.
+const REQUEST_SECONDS = 7 * 86_400;
 const PEER = process.env.NEXT_PUBLIC_FIBER_PEER;
 const PEER_ADDRESS = process.env.NEXT_PUBLIC_FIBER_PEER_ADDRESS;
 const withPrefix = (key: string) => `0x${key.toLowerCase().replace(/^0x/, "")}`;
@@ -49,6 +50,7 @@ function Steps({ step, onSignedIn, onProblem, approve }: WalletProps & { approve
     }
 
     if (!authenticated) {
+      if (step.kind === "connect" && step.quiet) { finished.current = step.attempt; step.fail(new Error("Your wallet is signed out.")); return; }
       if (opened.current !== step.attempt) {
         opened.current = step.attempt;
         login();
@@ -137,11 +139,11 @@ function paymentWallet(fiber: { current: ReturnType<typeof useFiber> }, ckbWalle
     async request(amount) {
       const channel = (await readyChannels()).filter((c) => c.canReceive >= amount).sort((a, b) => (a.canReceive < b.canReceive ? 1 : -1))[0];
       if (!channel) throw new Error("Your account isn't ready to receive this reward yet. It's still owed to you. Adding money to your wallet won't fix this.");
-      const created = await fiber.current.createInvoice({ amount: toHex(amount), expiry: toHex(BigInt(DAY_SECONDS)), description: "Frictionless reward",
+      const created = await fiber.current.createInvoice({ amount: toHex(amount), expiry: toHex(BigInt(REQUEST_SECONDS)), description: "Frictionless reward",
         // Lets the payment node pass it on to this person, whose own channel is private.
         allow_trampoline_routing: true });
       // A little short of the real end, so nobody starts paying a request that's about to run out.
-      return { invoice: created.invoice_address, paymentHash: created.invoice.data.payment_hash, expiresAt: new Date(Date.now() + (DAY_SECONDS - 600) * 1000).toISOString(),
+      return { invoice: created.invoice_address, paymentHash: created.invoice.data.payment_hash, expiresAt: new Date(Date.now() + (REQUEST_SECONDS - 600) * 1000).toISOString(),
         viaNode: channel.public ? null : withPrefix(channel.peer) };
     },
     async read(invoice) {

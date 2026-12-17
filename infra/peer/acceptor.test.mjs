@@ -62,7 +62,15 @@ function fixture(t) {
   }
   state.restart = () => {
     state.service?.close()
-    state.service = acceptor({ file: dir + '/db', api, fiber, ckb, expectedNode, allowPay: state.allowPay })
+    state.service = acceptor({
+      file: dir + '/db',
+      api,
+      fiber,
+      ckb,
+      expectedNode,
+      allowPay: state.allowPay,
+      pilotNode: state.pilotNode,
+    })
   }
   state.restart()
   t.after(() => {
@@ -235,4 +243,18 @@ test('snapshots straddling an abort require a consistent next tick', async (t) =
   f.rows = []
   await f.service.poll()
   assert.equal(f.ends.length, 1)
+})
+
+test('single pilot accepts only the specified node once, including after restart', async (t) => {
+  const f = fixture(t)
+  f.pilotNode = () => '0x' + node(2)
+  f.restart()
+  await f.service.poll()
+  assert.equal(f.checks.length, 0)
+  f.rows = [pending(2), { ...pending(3), pubkey: node(2) }]
+  await f.service.poll()
+  f.restart()
+  await f.service.poll()
+  assert.equal(f.accepts.length, 1)
+  assert.equal(f.checks.length, 1)
 })

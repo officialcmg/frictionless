@@ -1,14 +1,32 @@
-import type { FastifyInstance } from "fastify";
-import { invoiceRequest, maxFee, reportRequest, sendRequest, type Payment } from "@frictionless/contracts";
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import { invoiceRequest, maxFee, paymentSettled, prepareRequest, reportRequest, sendRequest, type Payment } from "@frictionless/contracts";
 import { transaction, type Db, type Pool } from "@frictionless/db";
 import { HttpError, ids, notFound, parse, type RequireUser } from "./http.ts";
 import { testnetInvoiceAmount } from "./invoice.ts";
 
-const MAX_INVOICE_HOURS = 48;
+const MAX_INVOICE_HOURS = 24 * 8;
 
-// The order is always: tester's invoice (open) → researcher approves (dispatched) → tester confirms (settled).
+function checkInvoice(body: { invoice: string; expiresAt: string }, amount: bigint): void {
+  if (testnetInvoiceAmount(body.invoice) !== amount) throw new HttpError(422, "wrong_invoice", "That payment request isn't for this reward's amount on testnet.");
+  const left = new Date(body.expiresAt).getTime() - Date.now();
+  if (left < 60_000 || left > MAX_INVOICE_HOURS * 3_600_000) throw new HttpError(422, "wrong_expiry", "That payment request ends too soon or too late.");
+}
+
+/** Turns the request a tester made when they sent their work into the new reward's invoice, if it still has time left. */
+export async function usePrepared(db: Db, rewardId: string): Promise<void> {
+  const { rows: [reward] } = await db.query("select amount::text as amount from rewards where id = $1", [rewardId]);
+  await db.query(
+    `insert into invoice_attempts (reward_id, network, payment_hash, invoice, amount, max_fee, expires_at, via_node)
+     select r.id, 'testnet', p.payment_hash, p.invoice, r.amount, $2, p.expires_at, p.via_node
+     from rewards r join prepared_invoices p on p.attempt_id = r.attempt_id or p.follow_up_id = r.follow_up_id
+     where r.id = $1 and p.expires_at > now() + interval '10 minutes' on conflict do nothing`,
+    [rewardId, maxFee(BigInt(reward.amount)).toString()]);
+}
+
+// The order is always: tester's invoice (open) → researcher approves (dispatched) → confirmed (settled), by our own
+// payment node if it passed the payment on, or else by the tester's wallet.
 // The researcher's word alone never marks a reward as received.
-export function registerPayments(app: FastifyInstance, pool: Pool, requireUser: RequireUser): void {
+export function registerPayments(app: FastifyInstance, pool: Pool, requireUser: RequireUser, requireInternal: (request: FastifyRequest) => void): void {
   /** Finds a reward for one of its two people. Locking it makes every payment step take turns. */
   async function findReward(db: Db, rewardId: string, userId: string, lock = false) {
     const { rows: [reward] } = await db.query(
@@ -62,9 +80,7 @@ export function registerPayments(app: FastifyInstance, pool: Pool, requireUser: 
     return transaction(pool, async (db) => {
       const reward = await findReward(db, id, userId, true);
       if (reward.role !== "recipient") throw notFound();
-      if (testnetInvoiceAmount(body.invoice) !== reward.amount) throw new HttpError(422, "wrong_invoice", "That payment request isn't for this reward's amount on testnet.");
-      const left = new Date(body.expiresAt).getTime() - Date.now();
-      if (left < 60_000 || left > MAX_INVOICE_HOURS * 3_600_000) throw new HttpError(422, "wrong_expiry", "That payment request ends too soon or too late.");
+      checkInvoice(body, reward.amount);
       const live = await liveInvoice(db, id);
       if (live?.hash === body.paymentHash && live.invoice === body.invoice) return { saved: true };
       if (live?.status === "settled") throw conflict("already_paid", "This reward has already been paid.");
@@ -77,6 +93,55 @@ export function registerPayments(app: FastifyInstance, pool: Pool, requireUser: 
       );
       if (!rowCount) throw conflict("hash_used", "That payment request was already used. Make a new one.");
       return { saved: true };
+    });
+  });
+
+  app.post("/attempts/:id/payment-request", async (request): Promise<{ saved: true }> => {
+    const userId = await requireUser(request);
+    const { id } = ids(request, "id");
+    const { kind, ...body } = parse(prepareRequest, request.body, "That payment request isn't valid.");
+    return transaction(pool, async (db) => {
+      // The same lock that accepting takes, so a request can't slip in unseen at that moment.
+      const { rows: [work] } = await db.query(
+        "select a.id, v.reward::text as amount from attempts a join study_versions v on v.id = a.version_id where a.id = $1 and a.tester_id = $2 and a.status = 'submitted' for update of a", [id, userId]);
+      if (!work) throw notFound();
+      const target = kind === "attempt" ? work : (await db.query("select id, reward::text as amount from follow_ups where attempt_id = $1 and reply is not null", [id])).rows[0];
+      if (!target) throw notFound();
+      const column = kind === "attempt" ? "attempt_id" : "follow_up_id";
+      if ((await db.query(`select 1 from rewards where ${column} = $1`, [target.id])).rowCount) throw conflict("accepted", "This has already been accepted.");
+      checkInvoice(body, BigInt(target.amount));
+      if ((await db.query("select 1 from invoice_attempts where payment_hash = $1 union all select 1 from prepared_invoices where payment_hash = $1", [body.paymentHash])).rowCount) {
+        throw conflict("hash_used", "That payment request was already used. Make a new one.");
+      }
+      await db.query(
+        `insert into prepared_invoices (${column}, payment_hash, invoice, expires_at, via_node) values ($1, $2, $3, $4, $5)
+         on conflict (${column}) do update set payment_hash = excluded.payment_hash, invoice = excluded.invoice, expires_at = excluded.expires_at, via_node = excluded.via_node, created_at = now()`,
+        [target.id, body.paymentHash, body.invoice, body.expiresAt, body.viaNode]);
+      return { saved: true };
+    });
+  });
+
+  // For our own payment node. It passes payments on, so it knows when the tester's side has really received one.
+  app.post("/internal/payments/pending", async (request): Promise<{ hashes: string[] }> => {
+    requireInternal(request);
+    const { rows } = await pool.query(
+      "select payment_hash as hash from invoice_attempts where status = 'dispatched' and dispatched_at > now() - interval '3 days' order by dispatched_at desc limit 20");
+    return { hashes: rows.map((row) => row.hash) };
+  });
+
+  app.post("/internal/payments/settled", async (request): Promise<{ ok: true }> => {
+    requireInternal(request);
+    const { paymentHash } = parse(paymentSettled, request.body);
+    return transaction(pool, async (db) => {
+      const { rows: [found] } = await db.query("select reward_id as id from invoice_attempts where payment_hash = $1", [paymentHash]);
+      if (!found) throw notFound();
+      await db.query("select 1 from rewards where id = $1 for update", [found.id]);
+      const { rows: [invoice] } = await db.query("select id, status from invoice_attempts where payment_hash = $1", [paymentHash]);
+      if (invoice.status === "settled") return { ok: true };
+      if (invoice.status !== "dispatched") throw conflict("not_sent", "This payment isn't waiting to be confirmed.");
+      await db.query("insert into receipt_observations (invoice_attempt_id, source, status) values ($1, 'provider', 'succeeded') on conflict do nothing", [invoice.id]);
+      await db.query("update invoice_attempts set status = 'settled', closed_at = now() where id = $1", [invoice.id]);
+      return { ok: true };
     });
   });
 

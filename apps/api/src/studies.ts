@@ -8,6 +8,7 @@ import {
 } from "@frictionless/contracts";
 import { claimSlot, transaction, type Db, type Pool } from "@frictionless/db";
 import { HttpError, ids, isId, notFound, parse, type RequireUser } from "./http.ts";
+import { usePrepared } from "./payments.ts";
 import { findFollowUp, followUpState, rewardId, rewardState, toPin } from "./rewards.ts";
 
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
@@ -339,9 +340,12 @@ export function registerStudies(app: FastifyInstance, pool: Pool, requireUser: R
       const { versionId } = await ownPublished(db, id, userId);
       const { testerId, accepted } = await lockAttempt(db, versionId, attemptId);
       // The amount comes from the published terms, never from the browser. Finishing and stopping earn the same.
-      if (!accepted) await db.query(
-        "insert into rewards (attempt_id, payer_id, recipient_id, amount) select $1, $2, $3, reward from study_versions where id = $4",
-        [attemptId, userId, testerId, versionId]);
+      if (!accepted) {
+        const { rows: [reward] } = await db.query(
+          "insert into rewards (attempt_id, payer_id, recipient_id, amount) select $1, $2, $3, reward from study_versions where id = $4 returning id",
+          [attemptId, userId, testerId, versionId]);
+        await usePrepared(db, reward.id);
+      }
       return { accepted: true };
     });
   });
@@ -389,10 +393,11 @@ export function registerStudies(app: FastifyInstance, pool: Pool, requireUser: R
     return transaction(pool, async (db) => {
       const { versionId } = await ownPublished(db, id, userId);
       await lockAttempt(db, versionId, attemptId);
-      const { rowCount } = await db.query(
+      const { rows: [reward] } = await db.query(
         `insert into rewards (follow_up_id, payer_id, recipient_id, amount) select id, $2, tester_id, reward from follow_ups
-         where attempt_id = $1 and reply is not null on conflict (follow_up_id) do update set follow_up_id = excluded.follow_up_id where false`, [attemptId, userId]);
-      if (!rowCount && (await findFollowUp(db, attemptId))?.state !== "replied") throw new HttpError(409, "no_reply", "The tester hasn't replied yet.");
+         where attempt_id = $1 and reply is not null on conflict (follow_up_id) do update set follow_up_id = excluded.follow_up_id where false returning id`, [attemptId, userId]);
+      if (reward) await usePrepared(db, reward.id);
+      else if ((await findFollowUp(db, attemptId))?.state !== "replied") throw new HttpError(409, "no_reply", "The tester hasn't replied yet.");
       return { accepted: true };
     });
   });

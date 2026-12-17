@@ -1,7 +1,7 @@
 import type { FollowUp } from "@frictionless/contracts";
 import type { Db } from "@frictionless/db";
 
-// "received" requires a settled invoice, which only the tester's own confirmation can cause.
+// "received" requires a settled invoice. Only our payment node or the tester's own wallet can cause that, never the researcher.
 const paidState = (match: string, waiting: string) => `case
   when exists (select from rewards r join invoice_attempts i on i.reward_id = r.id where ${match} and i.status = 'settled') then 'received'
   when exists (select from rewards r join invoice_attempts i on i.reward_id = r.id where ${match} and i.status = 'dispatched') then 'sending'

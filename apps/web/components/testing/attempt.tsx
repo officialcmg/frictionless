@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import type { Attempt as Data, Pin } from "@frictionless/contracts";
 import { api, ApiError } from "../api.ts";
 import { Capture, PinPicker } from "../capture.tsx";
-import { ReceiveReward } from "../payments.tsx";
+import { ReceiveReward, usePreparedRequest } from "../payments.tsx";
 import { useSession } from "../session.tsx";
 import { Back, ckb, ErrorText, FocusShell, Go, Line, Loader, Notice, rewardLabel, Row, Shell, Steps, Symbol, TestnetNote, TextField, Title, useAction, useData } from "../ui.tsx";
 
@@ -128,6 +128,7 @@ function Submitted({ attempt, form: { notes, change, clear }, reload }: StepProp
   const { busy, error, run } = useAction();
   const { user } = useSession();
   const question = attempt.clarification;
+  usePreparedRequest(attempt, reload);
   if (attempt.rewardId && user?.payments) return (
     <Shell section="payments" width="mini moneyPage">
       <Back href="/earnings">Earnings</Back>
@@ -142,7 +143,7 @@ function Submitted({ attempt, form: { notes, change, clear }, reload }: StepProp
   if (!question) return (
     <Shell section="explore" width="mini">
       <Notice label={attempt.rewardState === "in_review" ? "Awaiting review" : !user?.payments && attempt.rewardState === "owed" ? "Waiting for payment" : rewardLabel[attempt.rewardState!]} title={attempt.rewardState === "received" ? "Reward received." : attempt.rewardId ? "Your attempt was accepted." : "Feedback sent."} icon={Clock3}
-        text={attempt.rewardState === "in_review" ? "The researcher will review your feedback. You can track your reward in Earnings." : `${ckb(attempt.reward)} test CKB. You can track it in Earnings.`}>
+        text={attempt.rewardState === "in_review" ? attempt.prepared.attempt ? "You’re all done. When the researcher accepts and pays, your reward arrives by itself." : "The researcher will review your feedback. You can track your reward in Earnings." : `${ckb(attempt.reward)} test CKB. You can track it in Earnings.`}>
         <Go href="/earnings">View earnings</Go>
       </Notice>
     </Shell>
@@ -170,6 +171,15 @@ function Submitted({ attempt, form: { notes, change, clear }, reload }: StepProp
   );
 }
 
+function Thanks({ attempt, reload }: { attempt: Data; reload: () => Promise<void> }) {
+  usePreparedRequest(attempt, reload);
+  return (
+    <Shell section="payments" width="mini">
+      <Notice label="Reply sent" title="Thanks for explaining." icon={Clock3} text={`Your first reward is yours to keep. Your extra ${ckb(attempt.followUp!.reward)} test CKB is in review.`}><Go href="/earnings">View earnings</Go></Notice>
+    </Shell>
+  );
+}
+
 export function FollowUp({ id }: { id: string }) {
   const attempt = useData<Data>(`/attempts/${id}`);
   const { busy, error, run } = useAction();
@@ -177,6 +187,7 @@ export function FollowUp({ id }: { id: string }) {
   const [reply, setReply] = useState("");
   const send = (body: object) => run(async () => { await api(`/attempts/${id}/follow-up`, body); await attempt.reload(); });
   const a = attempt.data, f = a?.followUp;
+  if (a && f?.state === "replied" && !f.rewardId) return <Thanks attempt={a} reload={attempt.reload} />;
   if (!a || !f) return (
     <Shell section="payments" width="mini"><Loader state={attempt}>{() => <Notice label="Follow-up" title="There’s no question here." text="The researcher hasn’t asked a follow-up for this attempt." icon={Clock3}><Go href="/earnings">View earnings</Go></Notice>}</Loader></Shell>
   );
@@ -191,7 +202,7 @@ export function FollowUp({ id }: { id: string }) {
   if (f.state !== "asked") return (
     <Shell section="payments" width="mini">
       <Notice label={f.state === "declined" ? "Follow-up" : "Reply sent"} title={f.state === "declined" ? "No problem." : "Thanks for explaining."} icon={Clock3}
-        text={f.state === "declined" ? "You skipped this question. Your first reward isn’t affected." : `Your first reward is yours to keep. Your extra ${ckb(f.reward)} test CKB is ${f.rewardId ? "accepted" : "in review"}.`}>
+        text={f.state === "declined" ? "You skipped this question. Your first reward isn’t affected." : `Your first reward is yours to keep. Your extra ${ckb(f.reward)} test CKB is accepted.`}>
         <Go href="/earnings">View earnings</Go>
       </Notice>
     </Shell>

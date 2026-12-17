@@ -28,4 +28,5 @@ export const channelEnded = z.strictObject({ node: nodeId, temporaryId: hexId })
 export const grantSigned = z.strictObject({ txHash, rawTx: z.string().min(2).max(20_000) });
 export const grantConfirmed = z.strictObject({ txHash });
 export const grantFailed = z.strictObject({ reason: z.string().max(500) });
+export const paymentSettled = z.strictObject({ paymentHash: txHash });
 export type GrantLease = { id: string; address: string; amount: string; rawTx: string | null; txHash: string | null };

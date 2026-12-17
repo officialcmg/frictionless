@@ -73,7 +73,14 @@ async function fixture(t, balance = 20000n) {
   const api = internal('http://127.0.0.1:' + server.address().port, 'local-token')
   state.restart = (name = 'journal') => {
     state.service?.close()
-    state.service = worker({ client, key, api, file: temp + '/' + name, now: () => state.time })
+    state.service = worker({
+      client,
+      key,
+      api,
+      file: temp + '/' + name,
+      now: () => state.time,
+      pilotGrant: state.pilotGrant,
+    })
   }
   state.restart()
   state.poll = () => state.service.poll()
@@ -165,7 +172,17 @@ test('a second grant waits for the first change cell to appear in the indexer', 
   assert.equal(f.grant, null)
   assert.equal(f.broadcasts.length, 2)
   assert.equal(rpc.transactionTo(JSON.parse(f.broadcasts[1])).inputs[0].previousOutput.txHash, first)
-  assert.deepEqual(f.calls, ['lease', 'signed', 'signed', 'confirmed', 'lease', 'lease', 'signed', 'signed', 'confirmed'])
+  assert.deepEqual(f.calls, [
+    'lease',
+    'signed',
+    'signed',
+    'confirmed',
+    'lease',
+    'lease',
+    'signed',
+    'signed',
+    'confirmed',
+  ])
 })
 test('rolling daily limit survives restart', async (t) => {
   const f = await fixture(t)
@@ -195,4 +212,25 @@ test('409 on signed is final, never broadcasts and returns to leasing', async (t
   await f.next()
   await f.poll()
   assert.equal(f.broadcasts.length, 1)
+})
+
+test('single pilot refuses other leases and stops after the selected grant', async (t) => {
+  const f = await fixture(t)
+  let permitted = ''
+  f.pilotGrant = () => permitted
+  f.restart()
+  await f.poll()
+  assert.deepEqual(f.calls, [])
+  permitted = randomUUID()
+  await f.poll()
+  assert.deepEqual(f.calls, ['lease'])
+  permitted = f.grant.id
+  await f.poll()
+  await f.poll()
+  f.restart()
+  await f.next()
+  permitted = f.grant.id
+  await f.poll()
+  assert.equal(f.broadcasts.length, 1)
+  assert.equal(f.calls.at(-1), 'confirmed')
 })

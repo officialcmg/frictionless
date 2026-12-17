@@ -94,6 +94,7 @@ export function acceptor({
   api,
   expectedNode,
   allowPay = false,
+  pilotNode,
   fiber = rpc('http://127.0.0.1:8227'),
   ckb = rpc('https://testnet.ckbapp.dev/'),
 }) {
@@ -205,6 +206,7 @@ export function acceptor({
       if (count >= 3) return
       const temporaryId = c.channel_id,
         node = normalize(c.pubkey)
+      if (pilotNode && (pilotNode() !== node || db.prepare('SELECT 1 FROM attempts LIMIT 1').get())) continue
       if ((byNode.get(node)?.size ?? 0) >= 2) continue
       if (
         denied.has(temporaryId) ||

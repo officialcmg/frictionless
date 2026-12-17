@@ -118,7 +118,7 @@ test("upgrading a populated 005 schema preserves the shared report and excludes 
   assert.equal(publicReport.body.submitted, 1);
   const privateReport = (await owner.send("GET", path + "/report")).body;
 
-  assert.deepEqual(await migrate(db.pool), ["006_retests.sql", "007_payment_via.sql", "008_payment_setups.sql", "009_automatic_grants.sql"]);
+  assert.deepEqual(await migrate(db.pool), ["006_retests.sql", "007_payment_via.sql", "008_payment_setups.sql", "009_automatic_grants.sql", "010_prepared_invoices.sql"]);
   assert.deepEqual(await migrate(db.pool), []);
   const retest = await owner.send("POST", path + "/retest");
   assert.equal(retest.status, 200);

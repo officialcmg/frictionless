@@ -6,7 +6,7 @@ import { challengeMessage, nameRequest, type ChallengeResponse, type ErrorRespon
 import { transaction, type Pool } from "@frictionless/db";
 import { registerAttempts } from "./attempts.ts";
 import type { Config } from "./config.ts";
-import { HttpError, parse } from "./http.ts";
+import { HttpError, notFound, parse } from "./http.ts";
 import { registerPayments } from "./payments.ts";
 import { isInternal, registerSetup, startGrant } from "./setup.ts";
 import { verifiedIdentity } from "./signature.ts";
@@ -178,7 +178,7 @@ export function buildApp(
     if (!canPay(id)) throw new HttpError(403, "payments_off", "Payments aren't switched on yet.");
     return id;
   };
-  registerPayments(app, pool, requirePayer);
+  registerPayments(app, pool, requirePayer, (request) => { if (!isInternal(request, config.internalToken)) throw notFound(); });
   registerSetup(app, pool, requirePayer, config.internalToken, config.payments);
   return app;
 }

@@ -22,7 +22,9 @@ export function registerAttempts(app: FastifyInstance, pool: Pool, requireUser: 
       `select a.id, a.status, v.name, v.product, v.task, v.target_url, v.image_id, v.reward::text as reward, a.prediction,
          case when a.status = 'submitted' then ${rewardState} end as reward_state, ${rewardId} as reward_id,
          (select jsonb_build_object('id', c.id, 'reason', c.reason, 'note', c.note) from clarifications c
-           where c.attempt_id = a.id and c.replied_at is null) as clarification
+           where c.attempt_id = a.id and c.replied_at is null) as clarification,
+         exists (select from prepared_invoices p where p.attempt_id = a.id and p.expires_at > now() + interval '1 hour') as prepared,
+         exists (select from prepared_invoices p join follow_ups f on f.id = p.follow_up_id where f.attempt_id = a.id and p.expires_at > now() + interval '1 hour') as prepared_extra
        from attempts a join study_versions v on v.id = a.version_id where a.id = $1 and a.tester_id = $2`,
       [id, await requireUser(request)],
     );
@@ -32,6 +34,7 @@ export function registerAttempts(app: FastifyInstance, pool: Pool, requireUser: 
       // The product opens only after the first impression is saved.
       targetUrl: row.prediction === null ? null : row.target_url,
       prediction: row.prediction, rewardState: row.reward_state, rewardId: row.reward_id, clarification: row.clarification, followUp: await findFollowUp(pool, id),
+      prepared: { attempt: row.prepared, followUp: row.prepared_extra },
     };
   });
 

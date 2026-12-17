@@ -2,7 +2,7 @@
 
 import { Check, Clock3, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import type { Payment } from "@frictionless/contracts";
+import type { Attempt, Payment } from "@frictionless/contracts";
 import { SetupProgress, useAccountSetup } from "./account-setup.tsx";
 import { api } from "./api.ts";
 import { useSession } from "./session.tsx";
@@ -26,7 +26,7 @@ function usePayment(rewardId: string, changed?: () => void) {
   const { reload } = payment;
   useEffect(() => {
     if (!state || state === "received") return;
-    const timer = setInterval(() => { if (document.visibilityState === "visible") void reload(); }, 8_000);
+    const timer = setInterval(() => { if (document.visibilityState === "visible") void reload(); }, state === "sending" || state === "sent" ? 2_500 : 8_000);
     return () => clearInterval(timer);
   }, [state, reload]);
   const previous = useRef(state);
@@ -116,8 +116,8 @@ function PayBody({ payment: p, reload }: { payment: Payment; reload: () => Promi
       {p.state === "needs_invoice" && !p.paymentHash && <><span className="badge"><Clock3 aria-hidden="true" />Waiting for {who}</span><p>You owe {amount} test CKB. {who} needs to open Earnings and get ready to be paid. You’ll be able to pay here after that.</p></>}
       {p.state === "ready" && <><button className="btn primary" disabled={busy} onClick={pay}>{opening ? "Opening your wallet…" : busy ? "Checking the fee…" : `Pay ${amount} test CKB`}</button><p className="small">You’ll see the exact fee before anything is sent.</p></>}
       {p.state === "sending" && <><span className="badge warn"><Clock3 aria-hidden="true" />Checking payment…</span><p>We’re checking whether {who} received {amount} test CKB. You can leave this page safely. Don’t pay again.</p><button className="btn" disabled={busy} onClick={() => start(check)}>{busy ? "Checking…" : "Check status"}</button></>}
-      {p.state === "sent" && <><span className="badge ok"><Check aria-hidden="true" />Sent</span><p>Your wallet says {amount} test CKB was sent. We’ll mark it paid when {who} confirms it arrived.</p></>}
-      {p.state === "received" && <><span className="badge ok"><Check aria-hidden="true" />Paid</span><h3>{who} received {amount} test CKB.</h3><p>Confirmed by {who}.</p></>}
+      {p.state === "sent" && <><span className="badge ok"><Check aria-hidden="true" />Sent</span><p>Your wallet says {amount} test CKB was sent. We’ll mark it paid as soon as it’s confirmed.</p></>}
+      {p.state === "received" && <><span className="badge ok"><Check aria-hidden="true" />Paid</span><h3>{who} received {amount} test CKB.</h3><p>The payment is confirmed.</p></>}
       {extras}
       {review && (
         <Modal label={`Pay ${who}?`} close={() => !confirming && review.answer(false)}>
@@ -136,6 +136,28 @@ function PayBody({ payment: p, reload }: { payment: Payment; reload: () => Promi
       )}
     </>
   );
+}
+
+/**
+ * Once work is sent in, makes the payment request ahead of time, so the researcher can pay the moment they accept.
+ * If it can't, nothing is lost: the tester gets the button later instead.
+ */
+export function usePreparedRequest(attempt: Attempt, reload: () => Promise<void>) {
+  const { user, connect } = useSession();
+  const tried = useRef("");
+  const { id, status, rewardId, prepared, followUp } = attempt;
+  const extra = followUp?.state === "replied" && !followUp.rewardId && !prepared.followUp;
+  const kind = !user?.payments || status !== "submitted" ? null : !rewardId && !prepared.attempt ? "attempt" : extra ? "follow_up" : null;
+  const amount = kind === "attempt" ? attempt.reward : followUp?.reward;
+  useEffect(() => {
+    if (!kind || !amount || tried.current === kind) return;
+    tried.current = kind;
+    (async () => {
+      const wallet = await connect({ quiet: true });
+      await api(`/attempts/${id}/payment-request`, { kind, ...await wallet.request(BigInt(amount)) });
+      await reload();
+    })().catch(() => {});
+  }, [kind, amount, id, connect, reload]);
 }
 
 export function ReceiveReward({ rewardId, changed }: { rewardId: string; changed: () => void }) {
@@ -166,6 +188,20 @@ function ReceiveBody({ payment: p, reload }: { payment: Payment; reload: () => P
     await report("failed");
     await api(`/rewards/${p.rewardId}/invoice`, await wallet.request(BigInt(p.amount)));
   });
+  // Does the same as the button, without being asked, when the wallet can open quietly.
+  const { connect } = useSession();
+  const tried = useRef("");
+  useEffect(() => {
+    if (p.state === "ready" || p.state === "received" || tried.current === p.state) return;
+    tried.current = p.state;
+    (async () => {
+      const wallet = await connect({ quiet: true });
+      if (p.state === "needs_invoice") await api(`/rewards/${p.rewardId}/invoice`, await wallet.request(BigInt(p.amount)));
+      else if (await wallet.receivedStatus(p.paymentHash!) === "paid") await report("succeeded");
+      else return;
+      await reload();
+    })().catch(() => {});
+  });
   const label = (text: string) => (opening ? "Opening your wallet…" : busy ? "Checking…" : text);
 
   if (stage) return <SetupProgress stage={stage} then="the researcher can pay you" />;
@@ -178,14 +214,14 @@ function ReceiveBody({ payment: p, reload }: { payment: Payment; reload: () => P
         <button className="btn primary" disabled={busy} onClick={prepare}>{label("Create new invoice")}</button>
       </>}
       {p.state === "needs_invoice" && !p.paymentHash && <><p>Your attempt was accepted. Get ready to receive {amount} test CKB, then the researcher can pay you. You don’t need to add any money.</p><button className="btn primary" disabled={busy} onClick={prepare}>{label("Get ready to be paid")}</button></>}
-      {p.state === "ready" && <><span className="badge ok"><Check aria-hidden="true" />Ready to be paid</span><p>The researcher can pay you within the next day. You can close this page.</p><button className="btn ghost" disabled={busy} onClick={restart}>{busy ? label("") : "Make a new request"}</button></>}
+      {p.state === "ready" && <><span className="badge ok"><Check aria-hidden="true" />Ready to be paid</span><p>You don’t need to do anything else. It arrives as soon as the researcher pays, and you can close this page.</p><button className="btn ghost" disabled={busy} onClick={restart}>{busy ? label("") : "Make a new request"}</button></>}
       {(p.state === "sending" || p.state === "sent") && <>
         <span className="badge warn"><Clock3 aria-hidden="true" />{p.state === "sent" ? "The researcher says it was sent" : "Payment on its way"}</span>
-        <p>Check whether {amount} test CKB arrived in your payment balance.</p>
+        <p>This page updates by itself when {amount} test CKB arrives. You can also check now.</p>
         <button className="btn primary" disabled={busy} onClick={check}>{label("Check my balance")}</button>
         <button className="btn ghost" disabled={busy} onClick={restart}>It never arrived</button>
       </>}
-      {p.state === "received" && <><div className="amt">+{amount} <span>CKB</span></div><span className="badge ok"><Check aria-hidden="true" />Received</span><p>It’s in your payment balance. Your wallet confirmed it.</p></>}
+      {p.state === "received" && <><div className="amt">+{amount} <span>CKB</span></div><span className="badge ok"><Check aria-hidden="true" />Received</span><p>It’s in your payment balance.</p></>}
       {extras}
     </>
   );

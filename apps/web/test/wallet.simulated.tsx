@@ -43,6 +43,11 @@ const wallet: FundsWallet = {
 };
 
 export default function SimulatedWallet({ step }: WalletProps) {
-  useEffect(() => { if (step.kind === "connect") step.done(wallet); }, [step]);
+  useEffect(() => {
+    if (step.kind !== "connect") return;
+    // Most tests press the buttons themselves, so they turn off what happens without asking.
+    if (step.quiet && localStorage.getItem("test-quiet") === "off") step.fail(new Error("Your wallet is signed out."));
+    else step.done(wallet);
+  }, [step]);
   return null;
 }

@@ -86,6 +86,10 @@ for (let i = 0; i < 90; i++) {
       file: '/data/acceptor.sqlite',
       api,
       expectedNode,
+      pilotNode:
+        process.env.SINGLE_PILOT === 'true'
+          ? () => readFileSync('/data/pilot-node', 'utf8').trim()
+          : undefined,
       allowPay: process.env.ACCEPT_PAY_CHANNELS === 'true',
     })
     const timer = setInterval(() => {

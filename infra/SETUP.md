@@ -40,3 +40,7 @@ export CKB_FIXTURES="$lab/fixtures"
 node infra/peer/fixtures.mjs
 node --test infra/peer/loopback.test.mjs
 ```
+
+## Single-account pilot
+
+Set `SINGLE_PILOT=true` on both services before starting them and keep researcher acceptance off. Both start locked. After verifying the original channels, privately match the approved user's receive setup in the API database. Write just that setup UUID to the grant volume at `/data/pilot-grant` and just its verified node ID to the peer volume at `/data/pilot-node`. Each journal allows one dispatch only, even after restart. Leave the files absent when no pilot has been approved. Use Railway's reference `${{api.INTERNAL_TOKEN}}` on both services.

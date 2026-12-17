@@ -36,6 +36,6 @@ export type FundsWallet = PaymentWallet & {
 
 export type WalletStep =
   | { kind: "sign-in" | "sign-out"; attempt: number }
-  | { kind: "connect"; attempt: number; identity: string; done: (wallet: FundsWallet) => void; fail: (error: Error) => void };
+  | { kind: "connect"; attempt: number; identity: string; /** Give up instead of showing a sign-in window. */ quiet: boolean; done: (wallet: FundsWallet) => void; fail: (error: Error) => void };
 
 export type WalletProps = { step: WalletStep; onSignedIn: (me: Me) => void; onProblem: (message: string) => void };

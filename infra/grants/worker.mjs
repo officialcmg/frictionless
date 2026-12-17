@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { setTimeout as delay } from 'node:timers/promises'
 import { ccc } from '@ckb-ccc/core'
@@ -45,6 +46,7 @@ export function worker({
   api,
   key,
   now = Date.now,
+  pilotGrant,
   client = new ccc.ClientPublicTestnet({ url: 'https://testnet.ckbapp.dev/', fallbacks: [] }),
 }) {
   requireSafe(client.addressPrefix === 'ckt' && /^(0x)?[0-9a-f]{64}$/i.test(key))
@@ -141,11 +143,15 @@ export function worker({
   }
   async function tick() {
     let row = db.prepare('SELECT * FROM grants WHERE done=0').get()
+    const permitted = pilotGrant?.()
+    if (pilotGrant && (!validId(permitted) || (row && row.id !== permitted))) return
     if (!row) {
+      if (pilotGrant && db.prepare('SELECT 1 FROM grants LIMIT 1').get()) return
       if (daily() >= 40) return
       const { grant } = await api('lease', {})
       if (!grant) return
       const { id, address, rawTx, txHash } = grant
+      if (pilotGrant && permitted !== id) return
       requireSafe(validId(id))
       const saved = rawTx !== null || txHash !== null
       const scripts = await locks(address)
@@ -238,6 +244,10 @@ if (import.meta.main) {
     file: '/data/grants.sqlite',
     api: internal(API_URL, INTERNAL_TOKEN),
     key: GRANT_WALLET_KEY,
+    pilotGrant:
+      process.env.SINGLE_PILOT === 'true'
+        ? () => (existsSync('/data/pilot-grant') ? readFileSync('/data/pilot-grant', 'utf8').trim() : '')
+        : undefined,
   })
   for (;;) {
     try {

@@ -7,12 +7,17 @@ const SHOTS = process.env.SHOTS;
 const ledger = async (path: string, body: object) => (await fetch(LEDGER + path, { method: "POST", body: JSON.stringify(body) })).json();
 const mode = (name: string) => ledger("/mode", { mode: name });
 
+// Stands in for our grant sender and payment node, using the same routes they use.
+const internal = async (path: string, body: object = {}) =>
+  (await fetch(`http://localhost:4101/internal${path}`, { method: "POST", headers: { authorization: `Bearer ${"e2e-only-".repeat(5)}`, "content-type": "application/json" }, body: JSON.stringify(body) })).json();
+
 test.describe.configure({ mode: "serial" });
 test.beforeEach(() => mode("ok"));
 
-async function person(browser: Browser, options: object): Promise<Page> {
+async function person(browser: Browser, options: object, quiet = false): Promise<Page> {
   const context = await browser.newContext(options);
   await blockOutside(context);
+  if (!quiet) await context.addInitScript(() => localStorage.setItem("test-quiet", "off"));
   const page = await context.newPage();
   await page.goto("/");
   expect((await signIn(page)).status).toBe(200);
@@ -20,10 +25,10 @@ async function person(browser: Browser, options: object): Promise<Page> {
 }
 
 /** A study with one accepted attempt, set up through the API. The payment itself is always done by hand below. */
-async function accepted(browser: Browser) {
+async function accepted(browser: Browser, quiet = false) {
   const { viewport, isMobile, hasTouch, userAgent, baseURL } = test.info().project.use;
   const options = { viewport, isMobile, hasTouch, userAgent, baseURL };
-  const [owner, tester] = [await person(browser, options), await person(browser, options)];
+  const [owner, tester] = [await person(browser, options, quiet), await person(browser, options, quiet)];
   const image = (await readFile("docs/design/assets/funding.png")).toString("base64");
   const { id, attemptPath } = await owner.evaluate(async (image) => {
     const send = async (method: string, path: string, body?: object) => (await fetch(`/api${path}`, { method, headers: { "content-type": "application/json" }, ...(method !== "GET" && { body: JSON.stringify(body ?? {}) }) })).json();
@@ -38,8 +43,14 @@ async function accepted(browser: Browser) {
   const { attemptId } = (await call(tester, `/api${attemptPath}/claim`, { newToProduct: true, agree: true })).data;
   await tester.evaluate((id) => fetch(`/api/attempts/${id}/prediction`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ prediction: "I think the 1,000 CKB will be charged as a fee." }) }), attemptId);
   await call(tester, `/api/attempts/${attemptId}/submit`, { outcome: "stopped", explanation: "I stopped before confirming.", pin: { x: 0.64, y: 0.2 }, pinDescription: "The amount next to channel funding." });
+  if (quiet) {
+    await tester.goto(`/attempts/${attemptId}`);
+    await expect(tester.getByText("You’re all done.")).toBeVisible();
+    await shot(tester, "q1-done");
+  }
   await owner.goto(`/studies/${id}/responses/${attemptId}`);
   await owner.getByRole("button", { name: /^Accept/ }).click();
+  if (quiet) return { owner, tester, studyId: id as string, sends: async () => 0 };
   await expect(owner.getByText("Waiting for Participant 1")).toBeVisible();
   const rewardId = (await call(owner, `/api/studies/${id}/responses/${attemptId}`)).data.rewardId as string;
   await tester.goto("/earnings");
@@ -81,6 +92,20 @@ test("paying a reward, from getting ready to confirmed", async ({ browser }) => 
   await expect(owner.getByText("Participant 1 received 300 test CKB.")).toBeVisible();
   await owner.goto(`/studies/${studyId}/payouts`);
   await expect(owner.getByText("300 test CKB · Paid")).toBeVisible();
+});
+
+test("after sending feedback, the tester never has to do anything else", async ({ browser }) => {
+  const { owner, tester } = await accepted(browser, true);
+  await tester.goto("about:blank");
+  await owner.getByRole("button", { name: "Pay 300 test CKB" }).click();
+  await owner.getByRole("button", { name: "Confirm payment" }).click();
+  await expect(owner.getByText("Your wallet says 300 test CKB was sent.")).toBeVisible();
+  // Our payment node confirms it. The tester's browser isn't even open on the app.
+  const { hashes } = await internal("/payments/pending");
+  expect(await internal("/payments/settled", { paymentHash: hashes[0] })).toEqual({ ok: true });
+  await expect(owner.getByText("Participant 1 received 300 test CKB.")).toBeVisible({ timeout: 10_000 });
+  await tester.goto("/earnings");
+  await expect(tester.getByText("+300 CKB")).toBeVisible();
 });
 
 test("two tabs can't both pay", async ({ browser }) => {
@@ -382,9 +407,6 @@ test("a brand new tester clicks Start test once and lands in the test", async ({
   const { viewport, isMobile, hasTouch, userAgent, baseURL } = test.info().project.use;
   await mode("new");
   const page = await person(browser, { viewport, isMobile, hasTouch, userAgent, baseURL });
-  // Stands in for our grant sender and payment node, using the same routes they use.
-  const internal = async (path: string, body: object = {}) =>
-    (await fetch(`http://localhost:4101/internal${path}`, { method: "POST", headers: { authorization: `Bearer ${"e2e-only-".repeat(5)}`, "content-type": "application/json" }, body: JSON.stringify(body) })).json();
   const hash = () => `0x${crypto.randomUUID().replaceAll("-", "").repeat(2)}`;
 
   await page.goto(link);
