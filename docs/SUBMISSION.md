@@ -27,6 +27,7 @@ Rewards are small, go to many people and should arrive while the tester still ca
 | 300 CKB reward, from approval to confirmed | 4.3 seconds, 0.3 CKB fee |
 | 100 CKB follow-up, from approval to confirmed | 6.0 seconds, 0.1 CKB fee |
 | Starter funds for a new tester, from sign-in to confirmed | 45 seconds, nothing to click (includes our own one-time manual check) |
+| Brand new tester, from one wallet approval to the test opening | 48 seconds, one approval |
 
 Details and limits are in the [test record](PEER-PROOF.md). These are single runs, not averages.
 
@@ -53,7 +54,7 @@ Details and limits are in the [test record](PEER-PROOF.md). These are single run
 5. **Finding and report** (25 s). One finding, the shared link opened signed out, with no names or quotes.
 6. **Close** (10 s). "Fix the screen, then retest it with new people."
 
-Use a tester account that is already set up. A new one adds about two minutes the first time. Have the recorded run ready in case testnet is slow.
+Use a tester account that is already set up. A new one adds a minute or two the first time. Have the recorded run ready in case testnet is slow.
 
 ## Before submitting
 

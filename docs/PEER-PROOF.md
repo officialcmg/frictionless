@@ -163,4 +163,24 @@ The new account used a separate browser profile. Before allowlisting, both payme
 
 An independent testnet read verified a committed single-input transaction, exactly 225 CKB to the address derived from the verified tester identity, a 464 shannon fee and 98,549.99998608 CKB change back to the grant wallet. The worker did not require a node ID. The grant is separate from study compensation.
 
-The creator requested one participant, 300 per attempt and one 100 follow-up, plus a 1 CKB routing allowance. The previous two rewards had left the creator 301.4 CKB short. The draft stayed unpublished. No invitation, channel approval, automatic start, submission, acceptance or payout was observed in this run.
+The creator requested one participant, 300 per attempt and one 100 follow-up, plus a 1 CKB routing allowance. The previous two rewards had left the creator 301.4 CKB short. The first publish attempt left the draft unpublished.
+
+### Automatic start and submission
+
+On 17 December 2026 the creator revised the same unlisted draft to one 70 test CKB attempt and one optional 20 test CKB follow-up. The 91 CKB maximum included a 1 CKB routing allowance. No top-up was needed. This was scripted product testing with an isolated account and synthetic feedback. Do not count it as independent user research.
+
+| Step | Timing and result |
+| --- | --- |
+| Revise, publish and open | 9.540 s including [study review](evidence/setup-pilot/05-review.png) and [invitation](evidence/setup-pilot/06-invite.png) captures |
+| Confirm eligibility, consent and start | 3.187 s to the [receive setup](evidence/setup-pilot/07-setup.png) response |
+| Setup to activation click | 49.245 s including a manual pilot-only check against the verified setup and node. The [single wallet approval](evidence/setup-pilot/08-approval.png) showed 99.99999754 funding, a 62 reserve and a 0.00000710 network fee on CKB testnet. The screenshot masks the values. |
+| Activation to opened acknowledgement | 46.069 s. The tester did not press Start again. |
+| Opened to place claimed | 1.869 s. The [prediction page](evidence/setup-pilot/09-started.png) appeared automatically. The claim succeeded 47.938 s after activation. |
+| Prediction and feedback | 1.530 s from entering the scripted prediction through the [response](evidence/setup-pilot/10-response.png) to server acknowledgement. The app prepared a request 3.088 s later. [Submission](evidence/setup-pilot/11-sent.png) did not send funds. |
+| Creator review | 4.601 s to open Responses and [review the attempt](evidence/setup-pilot/12-review.png). The server returned in_review with no reward ID. Automatic approval review blocked the acceptance click as a possible duplicate. No acceptance or payout was recorded. |
+
+Read-only checks found three channels and no pending openings. The pilot channel was ready with 500 CKB inbound, zero outbound and zero pending transfers. The funding transaction created a 700 CKB output. Its 710 shannon fee split into 464 for the tester and 246 for the peer. A separate 62 CKB reserve transaction cost 9,280 shannons. The tester retained 62.99990256 CKB on-chain. The peer retained 8,699.99999262 CKB. This confirms setup and submission only. No payment route was exercised for this account.
+
+### Local recovery checks
+
+17 December 2026. The local grant, peer and stock-node suites passed 34 checks. The local API and disposable PostgreSQL suite passed 17, including the adapter contract. Explicit refusals stop consuming slots only once absent from both channel lists. Ambiguous accepts remain held. ShuttingDown does not count as an opening. The peer records and retries funded and closed notifications in order. Rejected grants reuse saved bytes with a live input. A spent input quarantines the grant and releases the worker for another lease. These changes were tested locally after the pilot and were not deployed.

@@ -25,3 +25,9 @@ The tester and peer shared one funding transaction. Total network fees across fu
 | 17 Dec 2026 | Peer channel contribution | 100 | 0.00000246 | 9,299.99999508 |
 
 The creator channel reached ready. The separate 62 CKB reserve was displayed but did not transfer. No reserve fee was charged.
+
+| Date (EAT) | Single tester pilot | Amount (test CKB) | Fee share (test CKB) | Remaining on-chain balance |
+| --- | --- | ---: | ---: | ---: |
+| 17 Dec 2026 | Pilot tester channel contribution | 100 | 0.00000464 | 124.99999536 |
+| 17 Dec 2026 | Peer channel contribution | 600 | 0.00000246 | 8,699.99999262 |
+| 17 Dec 2026 | Pilot tester node reserve | 62 | 0.00009280 | 62.99990256 |
