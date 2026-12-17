@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Check, CircleHelp, Clock3, TriangleAlert, WalletMinimal } from "lucide-react";
+import { ArrowRight, Check, CircleHelp, Clock3, ExternalLink, TriangleAlert, WalletMinimal } from "lucide-react";
 import Link from "next/link";
 import QRCode from "qrcode";
 import { useState, type ReactNode } from "react";
@@ -68,7 +68,7 @@ export function AddFunds() {
   const [checked, setChecked] = useState(false);
   return (
     <MoneyPage title="Add funds" sub="Send only testnet CKB to your wallet.">{(money, refresh) => before !== null && money.onChain > before ? (
-      <Notice label="Deposit confirmed" title="Funds received" text={`Your wallet balance is now ${show(money.onChain)}. You can use it to fund studies.`} icon={Check}><Go href="/payments">View payments</Go></Notice>
+      <Notice label="Deposit confirmed" title="Funds received" text={`Your wallet balance is now ${show(money.onChain)}. Next, move some into your payment balance so you can pay testers.`} icon={Check}><Go href="/payments/setup">Set up to pay testers</Go><Link className="btn" href="/payments">View payments</Link></Notice>
     ) : (
       <>
         <Head title="Add funds" sub="Send only testnet CKB to your wallet." />
@@ -77,6 +77,8 @@ export function AddFunds() {
           <CopyLink label="Wallet address" path={money.address} plain />
           <Row label="Balance now">{show(money.onChain)}</Row>
           <p>Never send real CKB here. Deposits usually take about a minute to arrive.</p>
+          <a className="btn" href="https://faucet.nervos.org" target="_blank" rel="noopener noreferrer">Get free test CKB<ExternalLink aria-hidden="true" /></a>
+          <small>Copy your address, paste it into the testnet faucet, then come back and check.</small>
           <button className="btn primary" disabled={busy} onClick={() => run(async () => { setBefore((old) => old ?? money.onChain); await refresh(); setChecked(true); })}>{busy ? "Checking…" : "Check deposit"}</button>
           {checked && !busy && <p role="status">Nothing new has arrived yet.</p>}
           <Link className="btn ghost" href="/payments">Cancel</Link>
@@ -171,6 +173,7 @@ export function ManagePayments() {
           <Line />
           <p>Room to receive is how much others can send you, not money you own. Moving your balance back closes this channel and can take time.</p>
           <Link className="btn" href="/payments/how">How balances work<CircleHelp aria-hidden="true" /></Link>
+          {money.channels.length > 0 && <Link className="btn" href="/payments/setup">Add more to pay testers<ArrowRight aria-hidden="true" /></Link>}
           {money.channels.length ? <Link className="btn" href="/payments/move">Move to wallet<ArrowRight aria-hidden="true" /></Link> : <Go href="/payments/setup">Set up payments</Go>}
         </div>
         <TestnetNote />

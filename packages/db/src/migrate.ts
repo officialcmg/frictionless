@@ -5,6 +5,15 @@ import { transaction, type Pool } from "./pool.ts";
 const directory = new URL("../migrations/", import.meta.url);
 const LOCK_ID = 7_265_001;
 
+/** True once the database has every migration this code was written for. Services that don't migrate wait for it. */
+export async function isMigrated(pool: Pool): Promise<boolean> {
+  const names = (await readdir(directory)).filter((name) => name.endsWith(".sql"));
+  const { rows: [{ exists }] } = await pool.query("select to_regclass('schema_migrations') is not null as exists");
+  if (!exists) return false;
+  const { rows: [{ count }] } = await pool.query("select count(*)::int as count from schema_migrations where name = any($1)", [names]);
+  return count === names.length;
+}
+
 /** Applies pending migrations in one transaction. Returns the names applied. */
 export async function migrate(pool: Pool): Promise<string[]> {
   const names = (await readdir(directory)).filter((name) => name.endsWith(".sql")).sort();

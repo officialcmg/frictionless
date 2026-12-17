@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { claimJob, completeJob, createPool, enqueueJob, expireHolds, failJob, type Job, type Pool } from "@frictionless/db";
+import { claimJob, completeJob, createPool, enqueueJob, expireHolds, failJob, isMigrated, type Job, type Pool } from "@frictionless/db";
 
 // Jobs here must be safe to repeat. Sending or retrying a payment is never a job.
 const handlers: Record<string, (pool: Pool, job: Job) => Promise<void>> = {
@@ -25,6 +25,11 @@ const stop = new AbortController();
 for (const signal of ["SIGTERM", "SIGINT"] as const) process.on(signal, () => stop.abort());
 
 console.log("worker started");
+// It can start before the API has updated the database. Its first jobs must not run against the old tables.
+while (!stop.signal.aborted && !(await isMigrated(pool).catch(() => false))) {
+  console.log("waiting for the database to be updated");
+  await sleep(3_000, undefined, { signal: stop.signal }).catch(() => {});
+}
 while (!stop.signal.aborted) {
   try {
     for (const item of schedule) {

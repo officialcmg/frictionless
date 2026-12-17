@@ -35,14 +35,14 @@ Use [Railway private networking](https://docs.railway.com/networking/private-net
 
 | Event | Action | Financial consequence |
 |---|---|---|
-| Verified signup | Bind signed wallet identity to a server session. Optional capped testnet grant tracked separately. | No channel, study reward or right to receive funds yet. |
+| Verified signup | Bind signed wallet identity to a server session. Queue one capped testnet grant of 225 CKB, sent quietly by our own service. | No channel, study reward or right to receive funds yet. |
 | Publish | Version the task, reward terms, budget and audience. Check available sender capacity against outstanding obligations. | No transfer. The cap cannot stop the creator spending elsewhere. |
 | Join | Verify access, consent, eligibility and slots. Temporarily hold one place. Read actual channel status and usable capacity. | No reward yet. Avoid committing funds for anonymous visitors. |
 | Ready | Atomically allocate the slot, sender budget and tester capacity. Enter the task only when checks pass. | Local reservation only. External payments can change capacity. |
-| Submit | Store the immutable prediction, pin, outcome and explanation exactly once. | A documented attempt is reviewable even when the user stopped. No automatic transfer. |
+| Submit | Store the immutable prediction, pin, outcome and explanation exactly once. The tester's wallet, already open, makes the payment request for later. | A documented attempt is reviewable even when the user stopped. No automatic transfer. |
 | Review | Approve qualifying evidence or ask for a specific missing item. Escalate disputes. | An approved reward remains owed until reconciled. No silent expiry. |
-| Pay | Tester supplies a unique invoice. Creator checks the amount and route, approves in the browser and pays that invoice. | One routed payment per reward. Separate optional follow-up invoice. |
-| Finish | Reconcile both endpoints, update Earnings and release unused local allowances. | Keep channels for reuse. Releasing a hold does not move CKB. |
+| Pay | The prepared invoice becomes the reward's invoice on acceptance. The creator checks the amount and fee, approves in the browser and pays that invoice. | One routed payment per reward. Separate optional follow-up invoice. |
+| Finish | Our payment node confirms payments it passed on, or the tester's wallet does. Neither side can undo the other's report. | Keep channels for reuse. |
 
 A slot hold expires after a proposed 10 minutes of inactivity before work begins. Keep preflight failures resumable. Keep the setup job separate from the slot so a late chain confirmation cannot create an extra place or duplicate channel. Never expire submitted work. The presenter may show a testnet-only prepared panel if fresh setup fails, with that limitation disclosed.
 

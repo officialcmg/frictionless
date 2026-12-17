@@ -129,7 +129,8 @@ function Editor({ study, step }: { study: Study; step: number }) {
     <Shell section="payments" width="mini">
       <Notice label="Funding required" title="You need more payment capacity." icon={Wallet}
         text={`This study needs ${whole(budget(draft).total)} test CKB including fees. You’re short by ${ckb(shortfall.toString())} CKB. Your draft is saved.`}>
-        <Link className="btn primary" href="/payments">Review balance</Link>
+        <Link className="btn primary" href="/payments/add">Add test CKB</Link>
+        <Link className="btn" href="/payments">Review balance</Link>
         <Link className="btn" href={base + 2} onClick={() => setShortfall(null)}>Edit study</Link>
       </Notice>
     </Shell>

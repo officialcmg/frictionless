@@ -167,6 +167,19 @@ test("one person can't collect several channels by staying quiet or changing nod
   assert.equal((await check(id)).accept, true);
 });
 
+test("a researcher who runs low can open another channel, and a tester can't", async () => {
+  const who = await person(t.app), id = node();
+  for (let i = 0; i < 5; i++) {
+    const temporaryId = hex();
+    assert.equal((await who.send("POST", "/me/setup", { kind: "pay", node: id })).body.pay.state, "open");
+    assert.equal((await check(id, temporaryId, "50000000000")).accept, true, `channel ${i + 1}`);
+    await internal("/channels/funded", { node: id, temporaryId });
+    await ago("channel_checked_at", "1 hour");
+  }
+  await who.send("POST", "/me/setup", { kind: "pay", node: id });
+  assert.equal((await check(id, hex(), "50000000000")).accept, false);
+});
+
 test("two tabs starting at once still make one setup", async () => {
   const who = await person(t.app), id = node();
   await t.pool.query("delete from payment_setups");

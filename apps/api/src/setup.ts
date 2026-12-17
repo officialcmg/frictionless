@@ -31,8 +31,10 @@ async function saveSetup(pool: Pool, userId: string, kind: "receive" | "pay", no
     await db.query(
       // The node can't change while a channel with the last one might still be opening.
       `insert into payment_setups (user_id, kind, node_id, grant_address, grant_amount) values ($1, $2, $3, $4, $5)
-       on conflict (user_id, kind) do update set node_id = excluded.node_id
-       where payment_setups.channel_id is null and payment_setups.temporary_id is null and excluded.node_id is not null`,
+       on conflict (user_id, kind) do update set node_id = excluded.node_id, channel_id = null, temporary_id = null
+       where excluded.node_id is not null and case when payment_setups.channel_id is null then payment_setups.temporary_id is null
+         -- A researcher who runs low can open another. The same limit on tries covers all of them.
+         else payment_setups.kind = 'pay' end`,
       [userId, kind, node, address, address && GRANT.toString()]);
   });
 }

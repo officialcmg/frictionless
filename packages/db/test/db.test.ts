@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
-import { claimJob, completeJob, enqueueJob, failJob, migrate } from "../src/index.ts";
+import { claimJob, completeJob, enqueueJob, failJob, isMigrated, migrate } from "../src/index.ts";
 import { testDatabase } from "../src/testing.ts";
 
 let db: Awaited<ReturnType<typeof testDatabase>>;
@@ -15,6 +15,17 @@ test("concurrent migrations on an empty database apply once", async () => {
     assert.deepEqual(runs.flat(), ["001_foundation.sql", "002_studies.sql", "003_study_flow.sql", "004_display_names.sql", "005_report_links.sql", "006_retests.sql", "007_payment_via.sql", "008_payment_setups.sql", "009_automatic_grants.sql", "010_prepared_invoices.sql", "011_setup_safety.sql"]);
     await fresh.pool.query("update schema_migrations set checksum = 'edited'");
     await assert.rejects(migrate(fresh.pool), /changed after it was applied/);
+  } finally { await fresh.drop(); }
+});
+
+test("a worker can tell whether the database is ready for it", async () => {
+  const fresh = await testDatabase();
+  try {
+    assert.equal(await isMigrated(fresh.pool), false);
+    await migrate(fresh.pool);
+    assert.equal(await isMigrated(fresh.pool), true);
+    await fresh.pool.query("delete from schema_migrations where name like '011%'");
+    assert.equal(await isMigrated(fresh.pool), false);
   } finally { await fresh.drop(); }
 });
 
