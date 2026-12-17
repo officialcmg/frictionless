@@ -20,9 +20,11 @@ const routes = {
     const { accept, funding } = await internal("/channels/check", { node, temporaryId, fundingAmount: amount });
     if (!accept) throw new Error("Our payment node didn't accept this account.");
     await internal("/channels/accepted", { node, temporaryId, channelId: temporaryId });
+    await internal("/channels/funded", { node, temporaryId });
     return { funding };
   },
   "/mode": (body) => { mode = body.mode; return {}; },
+  "/lostreply": () => ({ lost: mode === "new" }),
   "/room": () => ({ room: mode === "noroom" ? "15100000000" : mode === "new" ? "0" : "45000000000" }),
   "/sends": ({ paymentHash }) => ({ count: find(paymentHash)?.sends ?? 0 }),
   "/request": ({ amount }) => {
