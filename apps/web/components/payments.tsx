@@ -84,7 +84,7 @@ function PayBody({ payment: p, reload }: { payment: Payment; reload: () => Promi
     }
     let approved = false;
     try {
-      await wallet.pay(p.invoice!, limit, async (quote) => {
+      await wallet.pay(p.invoice!, limit, p.viaNode, async (quote) => {
         // The wallet's final numbers must match what we're about to show.
         if (quote.asset !== "ckb" || quote.amount !== p.amount || BigInt(quote.fee) > limit) throw new Error("The amount or fee changed, so nothing was sent. Please try again.");
         const yes = await new Promise<boolean>((answer) => setReview({ quote, answer }));
@@ -173,7 +173,7 @@ function ReceiveBody({ payment: p, reload }: { payment: Payment; reload: () => P
         <button className="btn primary" disabled={busy} onClick={prepare}>{label("Create new invoice")}</button>
       </>}
       {p.state === "needs_invoice" && !p.paymentHash && <><p>Your attempt was accepted. Get ready to receive {amount} test CKB, then the researcher can pay you. You don’t need to add any money.</p><button className="btn primary" disabled={busy} onClick={prepare}>{label("Get ready to be paid")}</button></>}
-      {p.state === "ready" && <><span className="badge ok"><Check aria-hidden="true" />Ready to be paid</span><p>The researcher can pay you within the next day. You can close this page.</p></>}
+      {p.state === "ready" && <><span className="badge ok"><Check aria-hidden="true" />Ready to be paid</span><p>The researcher can pay you within the next day. You can close this page.</p><button className="btn ghost" disabled={busy} onClick={restart}>{busy ? label("") : "Make a new request"}</button></>}
       {(p.state === "sending" || p.state === "sent") && <>
         <span className="badge warn"><Clock3 aria-hidden="true" />{p.state === "sent" ? "The researcher says it was sent" : "Payment on its way"}</span>
         <p>Check whether {amount} test CKB arrived in your payment balance.</p>

@@ -17,11 +17,13 @@ const routes = {
     if (mode === "noroom") throw new Error("Your account isn't ready to receive this reward yet. It's still owed to you. Adding money to your wallet won't fix this.");
     const item = { amount, invoice: bech32m.encode(`fibt${amount}`, bech32m.toWords(randomBytes(180)), false), paymentHash: `0x${randomBytes(32).toString("hex")}`, sent: "unknown", received: "waiting", sends: 0 };
     invoices.set(item.paymentHash, item);
-    return { invoice: item.invoice, paymentHash: item.paymentHash, expiresAt: new Date(Date.now() + 86_000_000).toISOString() };
+    return { invoice: item.invoice, paymentHash: item.paymentHash, expiresAt: new Date(Date.now() + 86_000_000).toISOString(),
+      viaNode: mode === "nohint" ? null : `0x02${"ab".repeat(32)}` };
   },
   "/read": ({ invoice }) => { const i = find(invoice); return { amount: mode === "mismatch" ? "1" : i.amount, paymentHash: i.paymentHash, testnetCkb: true }; },
-  "/quote": ({ invoice, maxFee }) => {
-    if (mode === "noroute") throw new Error("No payment route was found.");
+  "/quote": ({ invoice, maxFee, viaNode }) => {
+    // Like the real network: a private channel can only be reached through its node.
+    if (mode === "noroute" || !viaNode) throw new Error("No payment route was found.");
     return { asset: "ckb", amount: find(invoice).amount, fee: String(mode === "dear" ? Number(maxFee) + 1 : fee), payee: "02" + "ab".repeat(30) + "90a4" };
   },
   "/pay": ({ invoice }) => {

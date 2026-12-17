@@ -16,7 +16,8 @@ const REWARD = 30_000_000_000n;
 const hash = () => `0x${randomBytes(32).toString("hex")}`;
 const invoice = (prefix = `fibt${REWARD}`, codec: typeof bech32 = bech32m) => codec.encode(prefix, codec.toWords(randomBytes(180)), false);
 const soon = (hours = 24) => new Date(Date.now() + hours * 3_600_000).toISOString();
-const request = (changes: object = {}) => ({ invoice: invoice(), paymentHash: hash(), expiresAt: soon(), ...changes });
+const via = `0x02${"ab".repeat(32)}`;
+const request = (changes: object = {}) => ({ invoice: invoice(), paymentHash: hash(), expiresAt: soon(), viaNode: via, ...changes });
 
 async function owed() {
   const [payer, tester] = [await person(t.app), await person(t.app)];
@@ -44,6 +45,8 @@ test("a reward goes from request to approved to received, in that order", async 
   assert.equal((await tester.send("POST", `${path}/invoice`, r)).status, 200, "sending the same request again is fine");
   const view = (await payer.send("GET", path)).body;
   assert.deepEqual([view.role, view.state, view.amount, view.maxFee, view.invoice], ["payer", "ready", REWARD.toString(), "30000000", r.invoice]);
+  assert.equal(view.viaNode, via);
+  assert.equal((await tester.send("GET", path)).body.viaNode, null);
   assert.equal((await payer.send("POST", `${path}/send`, { paymentHash: r.paymentHash, fee: "30000000" })).status, 200);
   assert.equal(await state(payer), "sending");
   await payer.send("POST", `${path}/report`, { paymentHash: r.paymentHash, status: "succeeded" });
@@ -103,6 +106,9 @@ test("refuses wrong, altered, reused and badly timed payment requests", async ()
     { expiresAt: soon(-1) }, { expiresAt: soon(72) },
   ]) assert.equal((await tester.send("POST", `${path}/invoice`, request(bad))).status, 422, JSON.stringify(bad).slice(0, 80));
   assert.equal((await tester.send("POST", `${path}/invoice`, request({ paymentHash: "0x12" }))).status, 400);
+  for (const viaNode of ["x", via.slice(2), `0x04${"ab".repeat(32)}`, { node: via }]) {
+    assert.equal((await tester.send("POST", `${path}/invoice`, request({ viaNode }))).status, 400);
+  }
   await tester.send("POST", `${path}/invoice`, good);
   assert.equal((await other.tester.send("POST", `${other.path}/invoice`, request({ paymentHash: good.paymentHash }))).body.error.code, "hash_used");
 });
@@ -147,6 +153,18 @@ test("payments stay off unless switched on for that person", async () => {
   const other = await person(listed);
   assert.equal((await other.send("GET", `/rewards/${crypto.randomUUID()}`)).body.error.code, "payments_off");
   await listed.close();
+});
+
+test("a tester can replace a request nobody has started paying", async () => {
+  const { payer, tester, path, state } = await owed();
+  const old = request({ viaNode: null });
+  await tester.send("POST", `${path}/invoice`, old);
+  assert.equal((await payer.send("GET", path)).body.viaNode, null);
+  await tester.send("POST", `${path}/report`, { paymentHash: old.paymentHash, status: "failed" });
+  assert.equal(await state(payer), "needs_invoice");
+  await tester.send("POST", `${path}/invoice`, request());
+  assert.equal((await payer.send("GET", path)).body.viaNode, via);
+  assert.equal((await payer.send("POST", `${path}/send`, { paymentHash: old.paymentHash, fee: "1" })).body.error.code, "changed");
 });
 
 test("reads the amount only from an intact testnet invoice", () => {

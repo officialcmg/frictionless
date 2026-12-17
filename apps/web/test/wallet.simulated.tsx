@@ -29,8 +29,8 @@ const wallet: FundsWallet = {
   balances: async () => ({ wallet: 150_000_000_000n, canSend: 80_300_000_000n, canReceive: BigInt((await ask("/room", {})).room) }),
   request: (amount) => ask("/request", { amount: amount.toString() }),
   async read(invoice) { const r = await ask("/read", { invoice }); return { ...r, amount: BigInt(r.amount) }; },
-  async pay(invoice, maxFee, approve) {
-    const quote = await ask("/quote", { invoice, maxFee: maxFee.toString() });
+  async pay(invoice, maxFee, viaNode, approve) {
+    const quote = await ask("/quote", { invoice, maxFee: maxFee.toString(), viaNode });
     if (!(await approve(quote))) throw new Error("The payment was not approved");
     await ask("/pay", { invoice });
   },

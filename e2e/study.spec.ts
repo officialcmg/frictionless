@@ -234,6 +234,10 @@ test("a researcher runs a study and two testers take part", async ({ browser }, 
   await look(owner, "23-spending", project.name);
   await owner.getByRole("link", { name: "How balances work" }).click();
   await expect(owner.getByRole("heading", { name: "How balances work" })).toBeVisible();
+  await owner.getByText("Who operates the payment service?", { exact: true }).click();
+  const provider = owner.getByRole("link", { name: "CKB Keyway", exact: true });
+  await expect(provider).toBeVisible();
+  await expect(provider).toHaveAttribute("href", "https://ckbkeyway.dev");
   await look(owner, "24-how", project.name);
   await maya.getByRole("button", { name: "Sign out" }).click();
   await expect(maya.getByRole("heading", { name: "You built it." })).toBeVisible();
@@ -247,4 +251,56 @@ test("signed-out visitors can read an invitation but not private pages", async (
   }
   await page.goto("/s/not-a-real-link");
   await expect(page.getByText("This link isn't active.")).toBeVisible();
+});
+
+test("review wraps long links while invitation and owner preview keep reward units together", async ({ browser }, { project }) => {
+  const { baseURL, isMobile, hasTouch, userAgent } = project.use;
+  const width = isMobile ? 360 : 390;
+  const options = { baseURL, isMobile, hasTouch, userAgent, viewport: { width, height: 844 } };
+  const owner = await person(browser, options);
+  const link = "https://example.com/" + "long-product-link".repeat(12);
+  await owner.goto("/studies");
+  await owner.getByRole("button", { name: "Create your first study" }).click();
+  await owner.getByLabel("Study name").fill("Account recovery");
+  await owner.getByLabel("Product", { exact: true }).fill("CKB Keyway");
+  await owner.getByLabel("Testnet link").fill(link);
+  await owner.getByLabel("Task for participants").fill("Find out how to recover your account.");
+  await owner.getByLabel("I’ve removed personal details").check();
+  await owner.getByLabel("Reference image").setInputFiles(screenshot);
+  await expect(owner.getByAltText("Your reference screenshot")).toBeVisible();
+  await owner.getByRole("button", { name: "Choose participants" }).click();
+  await owner.getByRole("button", { name: "Review study" }).click();
+
+  const lines = async (page: Page, text: string) => {
+    const value = page.getByText(text, { exact: true });
+    await expect(value).toBeVisible();
+    return value.evaluate(async element => {
+      await document.fonts.ready;
+      const row = element.closest(".between")!.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      // React may split one amount into several adjacent text nodes.
+      const rects = Array.from(range.getClientRects());
+      return {
+        count: new Set(rects.map(r => r.top)).size,
+        fits: rects.every(r => r.left >= row.left - 1 && r.right <= row.right + 1)
+          && document.documentElement.scrollWidth <= window.innerWidth,
+      };
+    });
+  };
+  const product = await lines(owner, link);
+  expect(product.fits).toBe(true);
+  expect(product.count).toBeGreaterThan(1);
+  await owner.getByRole("button", { name: "Publish study" }).click();
+  const invite = await owner.getByLabel("Study link").inputValue();
+  await owner.getByRole("link", { name: "Preview invitation" }).click();
+  await expect(owner.getByText("Study preview", { exact: true })).toBeVisible();
+  const tester = await person(browser, options);
+  await tester.goto(invite);
+  await expect(tester.getByRole("button", { name: "Start test" })).toBeVisible();
+  for (const page of [owner, tester]) {
+    for (const amount of ["300 test CKB", "100 test CKB"]) {
+      expect(await lines(page, amount), amount + " at " + width).toEqual({ count: 1, fits: true });
+    }
+  }
 });

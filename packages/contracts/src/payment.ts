@@ -6,7 +6,11 @@ export const maxFee = (shannons: bigint): bigint => (shannons + 999n) / 1000n;
 const hash = z.string().regex(/^0x[0-9a-f]{64}$/);
 const amount = z.string().regex(/^\d{1,18}$/);
 
-export const invoiceRequest = z.strictObject({ invoice: z.string().min(20).max(4096), paymentHash: hash, expiresAt: z.iso.datetime() });
+export const invoiceRequest = z.strictObject({
+  invoice: z.string().min(20).max(4096), paymentHash: hash, expiresAt: z.iso.datetime(),
+  /** The payment node this tester is connected to. Their own channel stays private. */
+  viaNode: z.string().regex(/^0x0[23][0-9a-f]{64}$/).nullable(),
+});
 export const sendRequest = z.strictObject({ paymentHash: hash, fee: amount });
 export const reportRequest = z.strictObject({ paymentHash: hash, status: z.enum(["succeeded", "failed"]) });
 
@@ -23,4 +27,6 @@ export type PaymentState = "needs_invoice" | "ready" | "sending" | "sent" | "rec
 export type Payment = {
   rewardId: string; role: "payer" | "recipient"; state: PaymentState; amount: string; maxFee: string;
   studyName: string; participant: number; name: string | null; invoice: string | null; paymentHash: string | null;
+  /** The node to pay through. Only sent to the payer. */
+  viaNode: string | null;
 };

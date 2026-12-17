@@ -62,6 +62,44 @@ The existing hosted session restored. The SDK asked “Sign this message?” for
 
 The attempt exhausted its approval. Do not retry, top up, close or infer readiness from provisional balances. No payment or invoice was made.
 
+## Second tester-initiated attempt · 17 December 2026
+
+The same tester held 225 test CKB and the peer held 10,000. No channel was open or pending. The peer's pending query included two historical rows marked Closed / FUNDING_ABORTED with no outpoint.
+
+The restored session showed “Sign this message?”, “Connect to this peer?”, the probe's 100 CKB confirmation, then “Activate Fiber payments?”. The tester confirmed the private request at 02:53:11.777 EAT. The peer matched it and accepted with 600 CKB at 02:53:14.403. The funding preview showed 99.99999754 CKB, a 62 CKB reserve and a quoted network fee of 0.00000710 CKB. The funding amount differed from the approved 100 CKB by 246 shannons, so the tester stopped before signing.
+
+The negotiation reached SigningCommitment. The peer's provisional 500 CKB local and 0 CKB remote did not become usable. At 02:58:28.676 EAT the peer showed Closed / FUNDING_ABORTED with no outpoint and no remaining open or pending channel. Both original cells were still live including the pool check. Contributions, fees and reserve transfers were zero. No time to ready or usable channel capacity was measured. No closure, invoice, payment or retry was requested.
+
+## Verified private channel · 17 December 2026
+
+The same tester started with 225 test CKB and the peer with 10,000. Neither had an active or pending channel. The session and peer connection were already available. Prompts appeared in this order.
+
+1. “Sign this message?” for local identity verification.
+2. Probe confirmation for a 100 CKB private channel to the verified peer at 03:07:22.561 EAT.
+3. “Activate Fiber payments?” for 99.99999754 CKB displayed funding, 62 CKB reserve and 0.00000710 CKB network fee. The display difference was within the approved 0.001 CKB tolerance. No code or daily limit prompt appeared.
+
+The peer accepted with 600 CKB at 03:07:26.471 and reported ChannelReady at 03:08:35.674, 73.113 seconds after confirmation. The SDK reported ready 77.544 seconds after the initial click. The tester showed one ready channel, 500 CKB receivable and 0 sendable. The peer confirmed 500 local and 0 remote.
+
+On-chain reconciliation showed a 700 CKB channel output, 100 from the tester and 600 from the peer. The tester paid 464 shannons of the 710-shannon opening fee and the peer paid 246. The displayed amount plus the full fee equals the tester’s actual debit of 100.00000464 CKB. A separate 62 CKB reserve transfer cost 9,280 shannons. Final on-chain balances were 62.99990256 for the tester and 9,399.99999754 for the peer.
+
+The channel remains open. Capacity covers the 300 plus 100 example in principle. No invoice, route, reward payment or closure was tested.
+
+## Creator channel · 17 December 2026
+
+The creator received one 1,000 test CKB grant. Identity and peer connection checks preceded the private channel confirmation at 03:20:07.118 EAT. The peer verified the request and accepted at 03:20:11.587. The activation dialog showed 599.99999754 CKB channel funding, 62 CKB reserve and 0.00000710 CKB network fee. The 700 CKB output committed with 600 from the creator and 100 from the peer. The creator paid 464 shannons and the peer paid 246.
+
+The next email prompt failed the automation’s purpose or recipient check. No code was entered for that prompt. Two chain reads showed no separate reserve transaction. The creator retains 399.99999536 CKB on chain. The creator node has no 62 CKB reserve. Use cooperative closure only if separately approved. Never force-close this channel.
+
+The peer reported ChannelReady at 03:21:50.914, 103.796 seconds after confirmation. A fresh wallet read showed 500 sendable and 0 receivable. Both private channels were ready at the peer, with 500 receivable on the tester side. These balances alone do not prove a payment route.
+
+## First live reward · 17 December 2026
+
+Two isolated production browser profiles verified payment access. The creator published an unlisted, single-participant study with 300 test CKB per attempt and one optional 100 CKB follow-up. The 401 CKB budget check passed against 500 sendable. The tester passed the 500 CKB receive check, submitted, and created an invoice after acceptance.
+
+The creator selected Pay 300 once. The app showed “No Fiber route is currently available for this payment.” The tester remained at “Ready to be paid”. There was no quote, confirmation dialog, dispatch request, debit or fee. The reload-after-send and settlement checks remain untested. No retry was made.
+
+Both channels stayed private, enabled and ready with zero pending transfers. Creator send/receive stayed 500/0 and tester 0/500. The peer reported 1,000 ppm on both channels, equivalent to 0.3 CKB on 300 at that rate. This is not a measured payment fee. The app passed the invoice and fee cap without a routing hint. Test private last-hop discovery with an estimate only before considering a new payment.
+
 ## Reproduce the connection check
 
 Use the disposable dependency setup in [KEYWAY.md](KEYWAY.md) and copy the contents of `probes/live/` into the lab. Run `node serve.mjs` there and `node verify.mjs` in another terminal. The server binds loopback only. For the independent native baseline, run `python3 /absolute/path/to/probes/live/peers.py` from the extracted official FNN 0.10.1 release directory containing fnn and config/testnet/config.yml.

@@ -20,7 +20,7 @@ export function registerPayments(app: FastifyInstance, pool: Pool, requireUser: 
   }
 
   const liveInvoice = async (db: Db, rewardId: string) => (await db.query(
-    `select id, invoice, payment_hash as hash, max_fee::text as "maxFee", status, expires_at > now() as usable
+    `select id, invoice, payment_hash as hash, max_fee::text as "maxFee", via_node as "viaNode", status, expires_at > now() as usable
      from invoice_attempts where reward_id = $1 and status <> 'void'`, [rewardId])).rows[0];
 
   const conflict = (code: string, message: string) => new HttpError(409, code, message);
@@ -50,6 +50,7 @@ export function registerPayments(app: FastifyInstance, pool: Pool, requireUser: 
       rewardId: id, role: reward.role, state, amount: reward.amount.toString(), maxFee: live?.maxFee ?? maxFee(reward.amount).toString(),
       studyName: about.study, participant: about.number, name: reward.role === "payer" ? about.name : null,
       invoice: state === "needs_invoice" ? null : live.invoice, paymentHash: live?.hash ?? null,
+      viaNode: state === "ready" && reward.role === "payer" ? live.viaNode : null,
     };
   });
 
@@ -70,9 +71,9 @@ export function registerPayments(app: FastifyInstance, pool: Pool, requireUser: 
       if (live?.status === "dispatched") throw conflict("payment_started", "The researcher has already started this payment. Check whether it arrived.");
       if (live) await db.query("update invoice_attempts set status = 'void', closed_at = now() where id = $1", [live.id]);
       const { rowCount } = await db.query(
-        `insert into invoice_attempts (reward_id, network, payment_hash, invoice, amount, max_fee, expires_at)
-         values ($1, 'testnet', $2, $3, $4, $5, $6) on conflict (network, payment_hash) do nothing`,
-        [id, body.paymentHash, body.invoice, reward.amount.toString(), maxFee(reward.amount).toString(), body.expiresAt],
+        `insert into invoice_attempts (reward_id, network, payment_hash, invoice, amount, max_fee, expires_at, via_node)
+         values ($1, 'testnet', $2, $3, $4, $5, $6, $7) on conflict (network, payment_hash) do nothing`,
+        [id, body.paymentHash, body.invoice, reward.amount.toString(), maxFee(reward.amount).toString(), body.expiresAt, body.viaNode],
       );
       if (!rowCount) throw conflict("hash_used", "That payment request was already used. Make a new one.");
       return { saved: true };

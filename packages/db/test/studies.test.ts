@@ -59,7 +59,7 @@ test("upgrades the live schema and keeps its data", async () => {
     await old.pool.query("create table schema_migrations (name text primary key, checksum text not null, applied_at timestamptz not null default now())");
     await old.pool.query("insert into schema_migrations (name, checksum) values ('001_foundation.sql', $1)", [createHash("sha256").update(sql).digest("hex")]);
     await old.pool.query("insert into users (signer_identity) values ($1)", [`0x03${hex().slice(2)}`]);
-    assert.deepEqual(await migrate(old.pool), ["002_studies.sql", "003_study_flow.sql", "004_display_names.sql", "005_report_links.sql", "006_retests.sql"]);
+    assert.deepEqual(await migrate(old.pool), ["002_studies.sql", "003_study_flow.sql", "004_display_names.sql", "005_report_links.sql", "006_retests.sql", "007_payment_via.sql"]);
     assert.deepEqual(await migrate(old.pool), []);
     assert.equal((await old.pool.query("select 1 from users")).rowCount, 1);
   } finally { await old.drop(); }

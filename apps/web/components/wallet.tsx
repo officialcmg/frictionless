@@ -126,11 +126,14 @@ function paymentWallet(fiber: { current: ReturnType<typeof useFiber> }, ckbWalle
       return { wallet: onChain, canSend: channels.reduce((sum, c) => sum + c.canSend, 0n), canReceive: channels.reduce((most, c) => (c.canReceive > most ? c.canReceive : most), 0n) };
     },
     async request(amount) {
-      const room = (await readyChannels()).some((c) => c.canReceive >= amount);
-      if (!room) throw new Error("Your account isn't ready to receive this reward yet. It's still owed to you. Adding money to your wallet won't fix this.");
-      const created = await fiber.current.createInvoice({ amount: toHex(amount), expiry: toHex(BigInt(DAY_SECONDS)), description: "Frictionless reward" });
+      const channel = (await readyChannels()).filter((c) => c.canReceive >= amount).sort((a, b) => (a.canReceive < b.canReceive ? 1 : -1))[0];
+      if (!channel) throw new Error("Your account isn't ready to receive this reward yet. It's still owed to you. Adding money to your wallet won't fix this.");
+      const created = await fiber.current.createInvoice({ amount: toHex(amount), expiry: toHex(BigInt(DAY_SECONDS)), description: "Frictionless reward",
+        // Lets the payment node pass it on to this person, whose own channel is private.
+        allow_trampoline_routing: true });
       // A little short of the real end, so nobody starts paying a request that's about to run out.
-      return { invoice: created.invoice_address, paymentHash: created.invoice.data.payment_hash, expiresAt: new Date(Date.now() + (DAY_SECONDS - 600) * 1000).toISOString() };
+      return { invoice: created.invoice_address, paymentHash: created.invoice.data.payment_hash, expiresAt: new Date(Date.now() + (DAY_SECONDS - 600) * 1000).toISOString(),
+        viaNode: channel.public ? null : `0x${channel.peer.toLowerCase().replace(/^0x/, "")}` };
     },
     async read(invoice) {
       const { invoice: parsed } = await fiber.current.parseInvoice({ invoice });
@@ -139,8 +142,8 @@ function paymentWallet(fiber: { current: ReturnType<typeof useFiber> }, ckbWalle
         testnetCkb: parsed.currency === "Fibt" && !parsed.data.attrs.some((attribute) => "udt_script" in attribute),
       };
     },
-    async pay(invoice, maxFee, ask) {
-      const limit = { max_fee_amount: toHex(maxFee) };
+    async pay(invoice, maxFee, viaNode, ask) {
+      const limit = { max_fee_amount: toHex(maxFee), ...(viaNode && { trampoline_hops: [viaNode as `0x${string}`] }) };
       const estimate = await fiber.current.estimatePayment({ invoice, ...limit });
       if (!estimate.routable) throw new Error(friendlyKeyWayError(estimate.error.message));
       approve.current = ask;

@@ -353,3 +353,19 @@ test("a short payment balance keeps the study in drafts", async ({ browser }) =>
   await expect(owner.getByRole("heading", { name: "Invite your first testers." })).toBeVisible();
   expect(reads).toBe(1);
 });
+
+test("a request the researcher can't reach can be replaced by the tester", async ({ browser }) => {
+  const { owner, tester, sends } = await accepted(browser);
+  await mode("nohint");
+  await ready(tester);
+  await mode("ok");
+  await openPay(owner);
+  await expect(owner.getByText("No payment route was found.")).toBeVisible();
+  expect(await sends()).toBe(0);
+  await tester.getByRole("button", { name: "Make a new request" }).click();
+  await expect(tester.getByRole("button", { name: "Make a new request" })).toBeEnabled();
+  await openPay(owner);
+  await owner.getByRole("button", { name: "Confirm payment" }).click();
+  await expect(owner.getByText("Your wallet says 300 test CKB was sent.")).toBeVisible();
+  expect(await sends()).toBe(1);
+});
