@@ -10,7 +10,7 @@ import { Back, ErrorText, useAction, Loader, Shell, Title, useData } from "../ui
 function Result({ revised, name, title, count, total }: {
   revised?: boolean; name: string; title: string; count: number; total: number;
 }) {
-  const filled = "#2244fa", empty = "#e9eae8";
+  const filled = "#5b45e6", empty = "#e7e3d8";
   const percent = 100 * count / total;
   return (
     <section className="card stack pad">

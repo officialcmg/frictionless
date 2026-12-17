@@ -1,7 +1,7 @@
 @import "./design.css";
 
 /* The design draws everything as buttons and boxes. These rules give real links and form fields the same look. */
-html { background: #faf9f6; }
+html { background: #f8f6f0; }
 a { color: inherit; text-decoration: none; }
 .btn, .link, .backlink, .brand, .top nav a, .tabs a { display: inline-flex; align-items: center; justify-content: center; gap: 9px; font-weight: 570; }
 .brand { font-weight: 775; gap: 7px; }
@@ -22,11 +22,11 @@ select.btn { appearance: auto; }
 [aria-invalid="true"] { border-color: #b9212a; }
 .error { display: block; margin-top: 6px; color: #b9212a; font-size: 13px; }
 .check { display: flex; gap: 12px; align-items: flex-start; padding: 13px 15px; border: 1px solid var(--line); border-radius: 9px; background: #fff; cursor: pointer; }
-.check:has(:checked) { border-color: var(--b); background: #eef2ff; }
+.check:has(:checked) { border-color: var(--b); background: #efecff; }
 .check input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--b); flex: none; }
 .option { position: relative; cursor: pointer; }
 .option input { width: 18px; height: 18px; margin: 0; accent-color: var(--b); }
-.option:has(:checked) { border-color: var(--b); background: #eef2ff; color: #183cce; }
+.option:has(:checked) { border-color: var(--b); background: #efecff; color: #4330c4; }
 .option:has(:focus-visible), .check:has(:focus-visible) { outline: 3px solid var(--b); outline-offset: 2px; }
 .upload { position: relative; overflow: hidden; }
 .upload input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
@@ -118,10 +118,10 @@ p .link, .pinHelp { display: inline-flex; align-items: center; flex-wrap: wrap; 
 .mock .between { font-size: 14px; }
 .mock p { text-align: center; font-size: 13px; }
 .mock .choice span { display: grid; place-items: center; min-height: 44px; border: 1px solid #cdcecf; border-radius: 9px; font-weight: 600; }
-.mock .choice span + span { background: #131418; color: #fff; }
-.sampleBand { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 34px 38px; border-radius: 14px; background: #173bf0; color: #fff; }
-.sampleBand p { color: #e6eaff; margin-top: 8px; }
-.sampleBand .btn { background: #fff; color: #161616; flex: none; }
+.mock .choice span + span { background: #25253a; color: #fff; }
+.sampleBand { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 34px 38px; border-radius: 14px; background: #5b45e6; color: #fff; }
+.sampleBand p { color: #ece8ff; margin-top: 8px; }
+.sampleBand .btn { background: #fff; color: #1d1d30; flex: none; }
 .tally { display: grid; grid-template-columns: 1fr 1fr; }
 .tally > div + div { padding-left: 24px; border-left: 1px solid var(--line); }
 @container (max-width: 850px) { .sampleBand { flex-direction: column; align-items: flex-start; padding: 26px 22px; } }
