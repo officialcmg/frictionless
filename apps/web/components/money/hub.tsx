@@ -152,7 +152,7 @@ export function HowBalancesWork() {
         <h3>On-chain wallet</h3><p>Deposits arrive here. Withdrawals leave from here. Both need network confirmation.</p><Line />
         <h3>Payment balance</h3><p>Rewards you receive increase this balance. You can pay testers from it without opening a new channel for every payment. Closing a channel returns its remaining funds to your on-chain wallet after fees and confirmation.</p><Line />
         <h3>Receiving a reward</h3><p>You never need to deposit to qualify for a test.</p>
-        <details><summary>Who operates the payment service?</summary><p>CKB Keyway operates the hosted Fiber node and controls its node keys. You review transfers before approval.</p></details>
+        <details><summary>Who operates the payment service?</summary><p><a className="link" href="https://ckbkeyway.dev" target="_blank" rel="noopener noreferrer">CKB Keyway</a> operates the hosted Fiber node and controls its node keys. You review transfers before approval.</p></details>
         <Link className="btn" href="/payments">Back to payments</Link>
       </div>
     </Shell>
