@@ -8,6 +8,7 @@ import {
 } from "@frictionless/contracts";
 import { claimSlot, transaction, type Db, type Pool } from "@frictionless/db";
 import { HttpError, ids, isId, notFound, parse, type RequireUser } from "./http.ts";
+import { createQueue } from "./limits.ts";
 import { usePrepared } from "./payments.ts";
 import { findFollowUp, followUpState, rewardId, rewardState, toPin } from "./rewards.ts";
 
@@ -15,6 +16,9 @@ const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const MAX_STUDIES = 50;
 const shannons = (ckb: number) => (BigInt(ckb) * SHANNONS_PER_CKB).toString();
 const tokenHash = (token: string) => createHash("sha256").update(token).digest();
+
+// Resizing a large screenshot takes a lot of memory, so only two happen at once.
+const oneImage = createQueue(2);
 
 export function registerStudies(app: FastifyInstance, pool: Pool, requireUser: RequireUser, linkSecret: string): void {
   registerRetests(app, pool, requireUser, MAX_STUDIES);
@@ -118,12 +122,15 @@ export function registerStudies(app: FastifyInstance, pool: Pool, requireUser: R
       if (!Buffer.isBuffer(request.body)) throw refused();
       let image: { data: Buffer; info: OutputInfo };
       try {
-        const source = sharp(request.body, { limitInputPixels: 40_000_000, failOn: "error" });
-        const { format } = await source.metadata();
-        if (!["png", "jpeg", "webp"].includes(format ?? "")) throw refused();
-        // Decoding and encoding again drops location data, comments and anything hidden in the file.
-        image = await source.rotate().resize({ width: 2000, height: 3000, fit: "inside", withoutEnlargement: true })
-          .webp({ quality: 88 }).toBuffer({ resolveWithObject: true });
+        const body = request.body;
+        image = await oneImage(async () => {
+          const source = sharp(body, { limitInputPixels: 40_000_000, failOn: "error" });
+          const { format } = await source.metadata();
+          if (!["png", "jpeg", "webp"].includes(format ?? "")) throw refused();
+          // Decoding and encoding again drops location data, comments and anything hidden in the file.
+          return source.rotate().resize({ width: 2000, height: 3000, fit: "inside", withoutEnlargement: true })
+            .webp({ quality: 88 }).toBuffer({ resolveWithObject: true });
+        });
       } catch { throw refused(); }
       const { rows: [saved] } = await pool.query(
         `with old as (delete from images where study_id = $1 and id is distinct from ($5::jsonb ->> 'imageId')::uuid)

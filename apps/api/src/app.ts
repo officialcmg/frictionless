@@ -8,6 +8,7 @@ import { registerAttempts } from "./attempts.ts";
 import type { Config } from "./config.ts";
 import { HttpError, notFound, parse } from "./http.ts";
 import { registerPayments } from "./payments.ts";
+import { createLimiter, tooMany, visitor } from "./limits.ts";
 import { isInternal, registerSetup, startGrant } from "./setup.ts";
 import { verifiedIdentity } from "./signature.ts";
 import { registerStudies } from "./studies.ts";
@@ -81,6 +82,7 @@ export function buildApp(
   app.setNotFoundHandler((_request, reply) =>
     reply.status(404).send({ error: { code: "not_found", message: "Not found." } } satisfies ErrorResponse));
 
+  const allow = createLimiter();
   const canPay = (id: string) => config.payments === "on" || config.payments.split(",").includes(id);
   const canSetUp = (id: string) => Boolean(config.internalToken) && canPay(id);
 
@@ -102,7 +104,8 @@ export function buildApp(
 
   app.get("/me", async (request): Promise<Me> => ({ user: await currentUser(request) }));
 
-  app.post("/auth/challenge", async (_request, reply): Promise<ChallengeResponse> => {
+  app.post("/auth/challenge", async (request, reply): Promise<ChallengeResponse> => {
+    if (!allow(`challenge:${visitor(request)}`, 120, 60)) throw tooMany();
     const nonce = token();
     const issued = new Date();
     const expiresAt = new Date(issued.getTime() + CHALLENGE_SECONDS * 1000).toISOString();
@@ -116,6 +119,7 @@ export function buildApp(
   });
 
   app.post("/auth/verify", async (request, reply): Promise<Me> => {
+    if (!allow(`verify:${visitor(request)}`, 120, 60)) throw tooMany();
     const { nonce, signature } = parse(verifyBody, request.body, "That request wasn't valid.");
     const refused = () => new HttpError(401, "sign_in_failed", "We couldn't confirm your account. Please try again.");
     if (request.cookies[names.challenge] !== nonce) throw refused();
@@ -146,7 +150,7 @@ export function buildApp(
       return user.rows[0] as { id: string; name: string | null };
     });
     // Sent quietly, so it's there by the time they need it. Signing in never depends on it.
-    if (canSetUp(id)) await startGrant(pool, id, identity).catch((error) => request.log.error({ err: error }, "Couldn't start a grant"));
+    if (canSetUp(id) && allow(`grant:${visitor(request)}`, 15, 86_400)) await startGrant(pool, id, identity).catch((error) => request.log.error({ name: error.name, code: error.code }, "Couldn't start a grant"));
     reply.setCookie(names.session, sessionToken, { ...cookieOptions, maxAge: SESSION_SECONDS });
     return { user: { id, identity, name, payments: canPay(id), setup: canSetUp(id) } };
   });
@@ -161,6 +165,8 @@ export function buildApp(
   async function requireUser(request: FastifyRequest): Promise<string> {
     const user = await currentUser(request);
     if (!user) throw new HttpError(401, "signed_out", "Sign in to continue.");
+    // Far above what anyone does by hand. It stops one account from flooding everyone else.
+    if (request.method !== "GET" && !allow(`user:${user.id}`, 120, 60)) throw tooMany();
     return user.id;
   }
 

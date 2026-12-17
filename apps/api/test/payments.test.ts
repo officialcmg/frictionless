@@ -79,11 +79,31 @@ test("while a payment is unclear, no second request or approval is possible", as
   await tester.send("POST", `${path}/invoice`, r);
   await payer.send("POST", `${path}/send`, { paymentHash: r.paymentHash, fee: "1" });
   assert.equal((await tester.send("POST", `${path}/invoice`, request())).body.error.code, "payment_started");
-  // Once the tester's wallet has cancelled the request, it can never be paid, so a new one is safe.
+  // A tester can't undo a payment that may have been sent. That would let them be paid twice.
   await tester.send("POST", `${path}/report`, { paymentHash: r.paymentHash, status: "failed" });
+  assert.deepEqual([await state(payer), (await payer.send("GET", path)).body.missing], ["sending", true]);
+  assert.equal((await tester.send("POST", `${path}/invoice`, request())).body.error.code, "payment_started");
+  // The researcher's own wallet says it never left, so a new request is safe.
+  await payer.send("POST", `${path}/report`, { paymentHash: r.paymentHash, status: "failed" });
   assert.equal(await state(payer), "needs_invoice");
   assert.equal((await payer.send("POST", `${path}/send`, { paymentHash: r.paymentHash, fee: "1" })).body.error.code, "changed");
   assert.equal((await tester.send("POST", `${path}/invoice`, request())).status, 200);
+});
+
+test("a tester who denies a payment that went through isn't paid again", async () => {
+  const { payer, tester, path, state } = await owed();
+  const r = request(), say = (who: Person, status: string) => who.send("POST", `${path}/report`, { paymentHash: r.paymentHash, status });
+  await tester.send("POST", `${path}/invoice`, r);
+  await payer.send("POST", `${path}/send`, { paymentHash: r.paymentHash, fee: "1" });
+  await say(payer, "succeeded");
+  await say(tester, "failed");
+  assert.equal(await state(payer), "sent");
+  await say(payer, "failed");
+  assert.equal(await state(payer), "sent", "not even by changing their mind after it was seen to go through");
+  assert.equal((await tester.send("POST", `${path}/invoice`, request())).body.error.code, "payment_started");
+  assert.equal((await payer.send("POST", `${path}/send`, { paymentHash: r.paymentHash, fee: "1" })).body.error.code, "payment_started");
+  await say(tester, "succeeded");
+  assert.equal(await state(payer), "received");
 });
 
 test("a new request and an approval at the same moment can't both win", async () => {

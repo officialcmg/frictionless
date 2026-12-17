@@ -2,7 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { ccc } from "@ckb-ccc/core";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import {
-  channelAccepted, channelCheck, channelEnded, GRANT, grantConfirmed, grantFailed, grantSigned, PAY_FUNDING, RECEIVE_FUNDING, setupRequest, TESTER_CHANNEL,
+  channelAccepted, channelChanged, channelCheck, channelEnded, GRANT, grantConfirmed, grantFailed, grantSigned, PAY_FUNDING, RECEIVE_FUNDING, setupRequest, TESTER_CHANNEL,
   type GrantLease, type Setup, type SetupState, type SetupStep,
 } from "@frictionless/contracts";
 import { transaction, type Pool } from "@frictionless/db";
@@ -24,16 +24,24 @@ export function isInternal(request: FastifyRequest, token: string | undefined): 
   return Boolean(token && sent && timingSafeEqual(digest(sent), digest(`Bearer ${token}`)));
 }
 
+/** Saves what someone needs set up. Calls for one person take turns. */
+async function saveSetup(pool: Pool, userId: string, kind: "receive" | "pay", node: string | null, address: string | null): Promise<void> {
+  await transaction(pool, async (db) => {
+    await db.query("select pg_advisory_xact_lock(7265004, hashtext($1))", [userId]);
+    await db.query(
+      // The node can't change while a channel with the last one might still be opening.
+      `insert into payment_setups (user_id, kind, node_id, grant_address, grant_amount) values ($1, $2, $3, $4, $5)
+       on conflict (user_id, kind) do update set node_id = excluded.node_id
+       where payment_setups.channel_id is null and payment_setups.temporary_id is null and excluded.node_id is not null`,
+      [userId, kind, node, address, address && GRANT.toString()]);
+  });
+}
+
 /** Puts someone in line for their one test CKB grant. The address comes from the key they signed in with, never from the browser. */
 export async function startGrant(pool: Pool, userId: string, identity: string, node: string | null = null): Promise<void> {
-  const address = await new ccc.SignerCkbPublicKey(client, identity).getRecommendedAddress();
-  await pool.query(
-    // Someone who has already been paid, or has paid someone, has a working account.
-    `insert into payment_setups (user_id, kind, node_id, grant_address, grant_amount) select $1, 'receive', $2, $3, $4
-     where $2::text is not null or not exists (
-       select from invoice_attempts i join rewards r on r.id = i.reward_id where i.status = 'settled' and $1 in (r.recipient_id, r.payer_id))
-     on conflict (user_id, kind) do update set node_id = excluded.node_id where payment_setups.channel_id is null and excluded.node_id is not null`,
-    [userId, node, address, GRANT.toString()]);
+  // Someone who has already been paid, or has paid someone, has a working account.
+  if (!node && (await pool.query("select 1 from invoice_attempts i join rewards r on r.id = i.reward_id where i.status = 'settled' and $1 in (r.recipient_id, r.payer_id) limit 1", [userId])).rowCount) return;
+  await saveSetup(pool, userId, "receive", node, await new ccc.SignerCkbPublicKey(client, identity).getRecommendedAddress());
 }
 
 export function registerSetup(app: FastifyInstance, pool: Pool, requireUser: RequireUser, token: string | undefined, payments: string): void {
@@ -62,13 +70,7 @@ export function registerSetup(app: FastifyInstance, pool: Pool, requireUser: Req
     if (!token) throw new HttpError(409, "setup_off", "Automatic setup isn't switched on yet.");
     const { kind, node } = parse(setupRequest, request.body);
     const { rows: [user] } = await pool.query("select signer_identity as identity from users where id = $1", [userId]);
-    await (kind === "receive" ? startGrant(pool, userId, user.identity, node) : pool.query(
-      `insert into payment_setups (user_id, kind, node_id) values ($1, 'pay', $2)
-       on conflict (user_id, kind) do update set node_id = excluded.node_id where payment_setups.channel_id is null`, [userId, node])
-    ).catch((error: { code?: string }) => {
-      if (error.code === "23505") throw new HttpError(409, "node_taken", "That wallet is already set up with another account.");
-      throw error;
-    });
+    await (kind === "receive" ? startGrant(pool, userId, user.identity, node) : saveSetup(pool, userId, "pay", node, null));
     return setups(userId);
   });
 
@@ -82,7 +84,7 @@ export function registerSetup(app: FastifyInstance, pool: Pool, requireUser: Req
     return transaction(pool, async (db) => {
       await db.query("select pg_advisory_xact_lock(7265002)");
       const { rows: [today] } = await db.query("select count(*)::int as n from payment_setups where channel_checked_at > now() - interval '1 day'");
-      const { rows } = await db.query("select * from payment_setups where node_id = $1 and channel_id is null and ($2::text[] is null or user_id::text = any($2)) for update", [node, allowed]);
+      const { rows } = await db.query("select * from payment_setups where node_id = $1 and channel_id is null and ($2::text[] is null or user_id::text = any($2)) order by grant_confirmed_at nulls last for update", [node, allowed]);
       const same = rows.find((row) => row.temporary_id === temporaryId);
       const eligible = same ?? rows.find((row) => row.kind === "receive" ? amount === TESTER_CHANNEL && row.grant_confirmed_at : amount > TESTER_CHANNEL);
       if (!eligible) return { accept: false };
@@ -109,6 +111,22 @@ export function registerSetup(app: FastifyInstance, pool: Pool, requireUser: Req
     requireInternal(request);
     const body = parse(channelEnded, request.body);
     await pool.query(`update payment_setups set temporary_id = null, channel_checked_at = now() - ${RETRY} where node_id = $1 and temporary_id = $2 and channel_id is null`, [body.node, body.temporaryId]);
+    return { ok: true };
+  });
+
+  /** Our node saw this channel get funded. Whatever the person's browser says, they can't be given another. */
+  app.post("/internal/channels/funded", async (request): Promise<{ ok: true }> => {
+    requireInternal(request);
+    const body = parse(channelChanged, request.body);
+    await pool.query("update payment_setups set channel_id = temporary_id where node_id = $1 and temporary_id = $2 and channel_id is null", [body.node, body.temporaryId]);
+    return { ok: true };
+  });
+
+  /** The channel closed and our share came back, so they may open a new one. */
+  app.post("/internal/channels/closed", async (request): Promise<{ ok: true }> => {
+    requireInternal(request);
+    const body = parse(channelChanged, request.body);
+    await pool.query("update payment_setups set channel_id = null, temporary_id = null where node_id = $1 and channel_id = $2", [body.node, body.temporaryId]);
     return { ok: true };
   });
 

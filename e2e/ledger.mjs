@@ -49,7 +49,7 @@ const routes = {
   },
   "/sent": ({ paymentHash }) => ({ status: find(paymentHash).sent }),
   "/received": ({ paymentHash }) => ({ status: find(paymentHash).received }),
-  "/cancel": ({ paymentHash }) => { const i = find(paymentHash); if (i.received === "waiting") i.received = "closed"; return { closed: i.received === "closed" }; },
+  "/cancel": ({ paymentHash }) => { const i = find(paymentHash); if (i.received === "waiting") i.received = "closed"; if (i.sent === "pending") i.sent = "failed"; return { closed: i.received === "closed" }; },
 };
 
 createServer((request, response) => {

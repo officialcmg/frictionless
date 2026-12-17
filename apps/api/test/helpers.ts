@@ -18,8 +18,9 @@ export async function testApp() {
 /** A signed-in person with their own browser cookies. */
 export async function person(app: FastifyInstance) {
   const cookies: Record<string, string> = {};
+  const address = randomBytes(8).toString("hex");
   const send = async (method: "GET" | "POST" | "PUT" | "DELETE", url: string, body?: object | Buffer, type?: string) => {
-    const response = await app.inject({ method, url, headers: { origin, ...(type && { "content-type": type }) }, cookies, ...(body && { payload: body }) });
+    const response = await app.inject({ method, url, headers: { origin, "x-forwarded-for": address, ...(type && { "content-type": type }) }, cookies, ...(body && { payload: body }) });
     for (const c of response.cookies) cookies[c.name] = c.value;
     return { status: response.statusCode, body: response.headers["content-type"]?.toString().includes("json") ? response.json() : response.rawPayload, headers: response.headers };
   };

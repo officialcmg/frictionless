@@ -52,7 +52,7 @@ function Intro({ study, path, reload }: { study: Data; path: string; reload: () 
   const start = () => run(async () => {
     if (user!.payments) {
       const wallet = await connect();
-      if (user!.setup) await getReady(wallet);
+      if (user!.setup) await getReady(wallet, need);
       const { canReceive } = await wallet.balances();
       setRoom(canReceive < need ? canReceive : null);
       if (canReceive < need) return;

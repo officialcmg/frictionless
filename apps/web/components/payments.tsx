@@ -73,10 +73,23 @@ function PayBody({ payment: p, reload }: { payment: Payment; reload: () => Promi
   const report = (status: "succeeded" | "failed") => api(`/rewards/${p.rewardId}/report`, { paymentHash: p.paymentHash, status });
   const check = async (wallet: PaymentWallet) => {
     const status = await wallet.sentStatus(p.paymentHash!);
-    if (status === "succeeded" || status === "failed") await report(status);
+    if (status === "succeeded") return void await report(status);
+    // The tester's wallet turned the request off, and this wallet never sent anything. Nothing can arrive now.
+    if (status === "failed" || (status === "unknown" && p.missing)) await report("failed");
+    if (status === "unknown" && p.missing) throw new Error(`The payment never left your wallet. ${who} needs to send a new request.`);
     if (status === "failed") throw new Error(`The payment didn't go through, and no CKB left your balance. ${who} needs to send a new request.`);
     if (status === "unknown") throw new Error(`Your wallet has no record of this payment yet. Don't pay again. ${who} can check whether it arrived.`);
   };
+
+  // Looks the payment up without being asked, for example after a reload in the middle of sending.
+  const { connect } = useSession();
+  const looked = useRef("");
+  useEffect(() => {
+    const key = `${p.paymentHash} ${p.missing}`;
+    if (p.state !== "sending" || busy || looked.current === key) return;
+    looked.current = key;
+    connect({ quiet: true }).then(check).then(reload, () => reload());
+  });
 
   const pay = () => start(async (wallet) => {
     const invoice = await wallet.read(p.invoice!);
@@ -115,7 +128,7 @@ function PayBody({ payment: p, reload }: { payment: Payment; reload: () => Promi
       </>}
       {p.state === "needs_invoice" && !p.paymentHash && <><span className="badge"><Clock3 aria-hidden="true" />Waiting for {who}</span><p>You owe {amount} test CKB. {who} needs to open Earnings and get ready to be paid. You’ll be able to pay here after that.</p></>}
       {p.state === "ready" && <><button className="btn primary" disabled={busy} onClick={pay}>{opening ? "Opening your wallet…" : busy ? "Checking the fee…" : `Pay ${amount} test CKB`}</button><p className="small">You’ll see the exact fee before anything is sent.</p></>}
-      {p.state === "sending" && <><span className="badge warn"><Clock3 aria-hidden="true" />Checking payment…</span><p>We’re checking whether {who} received {amount} test CKB. You can leave this page safely. Don’t pay again.</p><button className="btn" disabled={busy} onClick={() => start(check)}>{busy ? "Checking…" : "Check status"}</button></>}
+      {p.state === "sending" && <><span className="badge warn"><Clock3 aria-hidden="true" />Checking payment…</span><p>We’re checking whether {who} received {amount} test CKB. You can leave this page safely. Don’t pay again.{p.missing && ` ${who} says it never arrived.`}</p><button className="btn" disabled={busy} onClick={() => start(check)}>{busy ? "Checking…" : "Check status"}</button></>}
       {p.state === "sent" && <><span className="badge ok"><Check aria-hidden="true" />Sent</span><p>Your wallet says {amount} test CKB was sent. We’ll mark it paid as soon as it’s confirmed.</p></>}
       {p.state === "received" && <><span className="badge ok"><Check aria-hidden="true" />Paid</span><h3>{who} received {amount} test CKB.</h3><p>The payment is confirmed.</p></>}
       {extras}
@@ -173,7 +186,7 @@ function ReceiveBody({ payment: p, reload }: { payment: Payment; reload: () => P
   const { user } = useSession();
   const { stage, getReady } = useAccountSetup();
   const prepare = () => start(async (wallet) => {
-    if (user?.setup) await getReady(wallet);
+    if (user?.setup) await getReady(wallet, BigInt(p.amount));
     await api(`/rewards/${p.rewardId}/invoice`, await wallet.request(BigInt(p.amount)));
   });
   const check = () => start(async (wallet) => {
@@ -186,6 +199,8 @@ function ReceiveBody({ payment: p, reload }: { payment: Payment; reload: () => P
     if (await wallet.receivedStatus(p.paymentHash!) === "paid") return void await report("succeeded");
     if (!(await wallet.cancel(p.paymentHash!))) throw new Error("This payment is still arriving, so it can't be replaced. Check again in a minute.");
     await report("failed");
+    // Once it may have been sent, the researcher's wallet has to agree that it never left.
+    if (p.state !== "ready") return;
     await api(`/rewards/${p.rewardId}/invoice`, await wallet.request(BigInt(p.amount)));
   });
   // Does the same as the button, without being asked, when the wallet can open quietly.
@@ -219,7 +234,8 @@ function ReceiveBody({ payment: p, reload }: { payment: Payment; reload: () => P
         <span className="badge warn"><Clock3 aria-hidden="true" />{p.state === "sent" ? "The researcher says it was sent" : "Payment on its way"}</span>
         <p>This page updates by itself when {amount} test CKB arrives. You can also check now.</p>
         <button className="btn primary" disabled={busy} onClick={check}>{label("Check my balance")}</button>
-        <button className="btn ghost" disabled={busy} onClick={restart}>It never arrived</button>
+        {p.missing ? <p><b>We’ve told the researcher it never arrived.</b> As soon as their wallet confirms that, you can be paid again. It’s still owed to you.</p>
+          : <button className="btn ghost" disabled={busy} onClick={restart}>It never arrived</button>}
       </>}
       {p.state === "received" && <><div className="amt">+{amount} <span>CKB</span></div><span className="badge ok"><Check aria-hidden="true" />Received</span><p>It’s in your payment balance.</p></>}
       {extras}

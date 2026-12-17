@@ -142,11 +142,47 @@ test("researchers get a channel without a grant, and strangers get nothing", asy
   assert.deepEqual(await check(node()), { accept: false });
   const { node: tester } = await granted();
   assert.deepEqual(await check(tester, hex(), "20000000000"), { accept: false }, "a tester's channel is for exactly 100 CKB");
-  assert.equal((await (await person(t.app)).send("POST", "/me/setup", { kind: "pay", node: id })).body.error.code, "node_taken");
+  // Naming someone else's node gets a stranger nothing, and never locks the real owner out.
+  const victim = await granted(), stranger = await person(t.app);
+  await stranger.send("POST", "/me/setup", { kind: "receive", node: victim.node });
+  assert.deepEqual(await check(victim.node), { accept: true, funding: "60000000000" });
+});
+
+test("one person can't collect several channels by staying quiet or changing nodes", async () => {
+  const { who, node: id } = await granted();
+  const first = hex();
+  await check(id, first);
+  const other = node();
+  await who.send("POST", "/me/setup", { kind: "receive", node: other });
+  await ago("channel_checked_at", "1 hour");
+  assert.deepEqual(await check(other), { accept: false }, "the node can't change while a channel may be opening");
+  for (let i = 0; i < 2; i++) assert.equal((await internal("/channels/funded", { node: id, temporaryId: first })).status, 200);
+  assert.equal((await who.send("GET", "/me/setup")).body.receive.state, "opened", "our node saw it, whatever the browser says");
+  assert.deepEqual(await check(id), { accept: false });
+  // After it closes and our share is back, they can open one again.
+  await internal("/channels/closed", { node: id, temporaryId: hex() });
+  assert.equal((await who.send("GET", "/me/setup")).body.receive.state, "opened");
+  await internal("/channels/closed", { node: id, temporaryId: first });
+  assert.equal((await who.send("GET", "/me/setup")).body.receive.state, "open");
+  assert.equal((await check(id)).accept, true);
+});
+
+test("two tabs starting at once still make one setup", async () => {
+  const who = await person(t.app), id = node();
+  await t.pool.query("delete from payment_setups");
+  const results = await Promise.all(Array.from({ length: 8 }, () => who.send("POST", "/me/setup", { kind: "receive", node: id })));
+  assert(results.every((r) => r.status === 200 && r.body.receive.state === "waiting"));
+});
+
+test("too many requests from one place are slowed down", async () => {
+  const ask = (from: string) => t.app.inject({ method: "POST", url: "/auth/challenge", headers: { origin: "https://frictionless.test", "x-forwarded-for": from } });
+  const answers = await Promise.all(Array.from({ length: 125 }, () => ask("203.0.113.9")));
+  assert.equal(answers.filter((r) => r.statusCode === 429).length, 5);
+  assert.equal((await ask("203.0.113.10")).statusCode, 200);
 });
 
 test("the internal routes need the token, and are closed without one", async () => {
-  for (const url of ["/channels/check", "/channels/accepted", "/channels/ended", "/grants/lease", `/grants/${crypto.randomUUID()}/signed`]) {
+  for (const url of ["/channels/check", "/channels/accepted", "/channels/ended", "/channels/funded", "/channels/closed", "/grants/lease", `/grants/${crypto.randomUUID()}/signed`]) {
     assert.equal((await internal(url, {}, "wrong".repeat(8))).status, 403, url);
   }
   const who = await person(t.app);

@@ -19,36 +19,31 @@ export function useAccountSetup() {
   const left = useRef(false);
   useEffect(() => { left.current = false; return () => { left.current = true; }; }, []);
 
-  const getReady = async (wallet: FundsWallet) => {
-    const look = async () => {
-      const [channels, { canReceive }] = await Promise.all([wallet.channels(), wallet.balances()]);
-      if (canReceive === 0n && !channels.some((c) => c.status === "ready")) return channels.some((c) => c.status === "opening") ? "opening" : "none";
-      await api("/me/setup/opened", { kind: "receive" });
-      return "ready";
-    };
+  const getReady = async (wallet: FundsWallet, need: bigint) => {
+    const enough = async () => (await wallet.balances()).canReceive >= need;
+    const opening = async () => (await wallet.channels()).some((c) => c.status === "opening");
+    const pause = async () => { await wait(3_000); if (left.current) throw new Error("Stopped."); };
+    const opened = () => api("/me/setup/opened", { kind: "receive" });
     try {
-      let state = await look();
-      if (state === "ready") return;
-      if (state === "none") {
+      if (await enough()) return void await opened();
+      if (!(await opening())) {
         // Our payment node only answers the node named here.
         let { receive } = await api<Setup>("/me/setup", { kind: "receive", node: await wallet.nodeId() });
         while (receive.state === "waiting") {
           setStage("funding");
-          await wait(3_000);
-          if (left.current) throw new Error("Stopped.");
+          await pause();
           ({ receive } = await api<Setup>("/me/setup"));
         }
+        // They already have the one account we provide. Whoever asked explains that it's too full.
+        if (receive.state === "opened") return;
         if (receive.state === "failed") throw new Error("We couldn't finish setting up your payment account. This is a problem on our side. Anything you've earned is still owed to you.");
         if (receive.retryAt) throw new Error(`The last try didn't finish. You can try again at ${new Date(receive.retryAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.`);
         setStage("approve");
         await wallet.openChannel(TESTER_CHANNEL);
       }
       setStage("approve");
-      while ((state = await look()) !== "ready") {
-        if (state === "none") throw new Error("Your payment account didn't open. Please try again.");
-        await wait(3_000);
-        if (left.current) throw new Error("Stopped.");
-      }
+      while (await opening()) await pause();
+      await opened();
     } finally { setStage(null); }
   };
   return { stage, getReady };

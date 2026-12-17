@@ -29,6 +29,8 @@ export type PaymentState = "needs_invoice" | "ready" | "sending" | "sent" | "rec
 export type Payment = {
   rewardId: string; role: "payer" | "recipient"; state: PaymentState; amount: string; maxFee: string;
   studyName: string; participant: number; name: string | null; invoice: string | null; paymentHash: string | null;
+  /** The tester says it never arrived. It can be paid again only after the researcher's wallet agrees it never left. */
+  missing: boolean;
   /** The node to pay through. Only sent to the payer. */
   viaNode: string | null;
 };

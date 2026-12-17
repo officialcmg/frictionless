@@ -51,6 +51,9 @@ export function registerPayments(app: FastifyInstance, pool: Pool, requireUser: 
     );
   }
 
+  const seen = async (db: Db, invoiceId: string | null, status: "succeeded" | "failed"): Promise<string[]> =>
+    (await db.query("select source from receipt_observations where invoice_attempt_id = $1 and status = $2", [invoiceId, status])).rows.map((row) => row.source);
+
   app.get("/rewards/:id", async (request): Promise<Payment> => {
     const userId = await requireUser(request);
     const { id } = ids(request, "id");
@@ -67,6 +70,7 @@ export function registerPayments(app: FastifyInstance, pool: Pool, requireUser: 
     return {
       rewardId: id, role: reward.role, state, amount: reward.amount.toString(), maxFee: live?.maxFee ?? maxFee(reward.amount).toString(),
       studyName: about.study, participant: about.number, name: reward.role === "payer" ? about.name : null,
+      missing: (state === "sending" || state === "sent") && (await seen(pool, live.id, "failed")).includes("recipient"),
       invoice: state === "needs_invoice" ? null : live.invoice, paymentHash: live?.hash ?? null,
       viaNode: state === "ready" && reward.role === "payer" ? live.viaNode : null,
     };
@@ -182,7 +186,9 @@ export function registerPayments(app: FastifyInstance, pool: Pool, requireUser: 
       }
       await observe(db, live.id, reward.role, status, userId);
       if (status === "failed") {
-        // The researcher's wallet gave up for good, or the tester's wallet cancelled its request. Either way it can't be paid now.
+        // Before anyone has paid, the tester can simply cancel. After that only the researcher's own wallet can say it never
+        // left, and not once someone has seen it arrive. Otherwise a tester could deny a payment and be paid again.
+        if (live.status === "dispatched" && (reward.role === "recipient" || (await seen(db, live.id, "succeeded")).length)) return { saved: true };
         await db.query("update invoice_attempts set status = 'void', closed_at = now() where id = $1", [live.id]);
       } else if (reward.role === "recipient") {
         if (live.status === "open") await db.query("update invoice_attempts set status = 'dispatched', dispatched_at = now() where id = $1", [live.id]);

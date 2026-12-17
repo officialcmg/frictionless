@@ -11,6 +11,24 @@ const mode = (name: string) => ledger("/mode", { mode: name });
 const internal = async (path: string, body: object = {}) =>
   (await fetch(`http://localhost:4101/internal${path}`, { method: "POST", headers: { authorization: `Bearer ${"e2e-only-".repeat(5)}`, "content-type": "application/json" }, body: JSON.stringify(body) })).json();
 
+const hash = () => `0x${crypto.randomUUID().replaceAll("-", "").repeat(2)}`;
+async function sendGrants() {
+  for (let { grant } = await internal("/grants/lease"); grant; { grant } = await internal("/grants/lease")) {
+    const txHash = hash();
+    await internal(`/grants/${grant.id}/signed`, { txHash, rawTx: "{}" });
+    await internal(`/grants/${grant.id}/confirmed`, { txHash });
+  }
+}
+/** Someone who already has the one account we provide. */
+async function alreadySetUp(page: Page) {
+  const node = `0x02${hash().slice(2)}`, temporaryId = hash();
+  await call(page, "/api/me/setup", { kind: "receive", node });
+  await sendGrants();
+  await internal("/channels/check", { node, temporaryId, fundingAmount: "10000000000" });
+  await internal("/channels/funded", { node, temporaryId });
+  expect((await call(page, "/api/me/setup")).data.receive.state).toBe("opened");
+}
+
 test.describe.configure({ mode: "serial" });
 test.beforeEach(() => mode("ok"));
 
@@ -152,6 +170,13 @@ test("a stuck payment survives a reload and can be safely replaced", async ({ br
   await expect(tester.getByText("It hasn't arrived yet.")).toBeVisible();
   await mode("ok");
   await tester.getByRole("button", { name: "It never arrived" }).click();
+  await expect(tester.getByText("We’ve told the researcher it never arrived.")).toBeVisible();
+  // The tester's word isn't enough. The researcher's wallet has to agree that it never left.
+  await expect(owner.getByText("Participant 1 says it never arrived.")).toBeVisible();
+  await owner.getByRole("button", { name: "Check status" }).click();
+  await expect(owner.getByText("no CKB left your balance")).toBeVisible();
+  await tester.reload();
+  await tester.getByRole("button", { name: "Get ready to be paid" }).click();
   await expect(tester.getByText("Ready to be paid")).toBeVisible();
   await openPay(owner);
   await owner.getByRole("button", { name: "Confirm payment" }).click();
@@ -160,6 +185,7 @@ test("a stuck payment survives a reload and can be safely replaced", async ({ br
 
 test("problems before sending leave everything unpaid and ready", async ({ browser }) => {
   const { owner, tester, sends } = await accepted(browser);
+  await alreadySetUp(tester);
   await mode("noroom");
   await tester.getByRole("button", { name: "Get ready to be paid" }).click();
   await expect(tester.getByText("Your account isn't ready to receive this reward yet.")).toBeVisible();
@@ -315,8 +341,9 @@ test("a tester without room to receive is stopped before doing any work", async 
   const { owner, studyId } = await accepted(browser);
   const link = (await call(owner, `/api/studies/${studyId}`)).data.invitePath as string;
   const { viewport, isMobile, hasTouch, userAgent, baseURL } = test.info().project.use;
-  const start = async () => {
+  const start = async (setUp = false) => {
     const page = await person(browser, { viewport, isMobile, hasTouch, userAgent, baseURL });
+    if (setUp) await alreadySetUp(page);
     await page.goto(link);
     await page.getByLabel("I’m new to").check();
     await page.getByLabel("I agree to share").check();
@@ -326,7 +353,7 @@ test("a tester without room to receive is stopped before doing any work", async 
   const able = await start();
   await expect(able.getByRole("heading", { name: "What do you think happens next?" })).toBeVisible();
   await mode("noroom");
-  const blocked = await start();
+  const blocked = await start(true);
   await expect(blocked.getByRole("heading", { name: "We can’t deliver your reward yet." })).toBeVisible();
   await shot(blocked, "r2-blocked");
   expect((await call(blocked, `/api${link}`)).data.attempt).toBeNull();
@@ -407,7 +434,6 @@ test("a brand new tester clicks Start test once and lands in the test", async ({
   const { viewport, isMobile, hasTouch, userAgent, baseURL } = test.info().project.use;
   await mode("new");
   const page = await person(browser, { viewport, isMobile, hasTouch, userAgent, baseURL });
-  const hash = () => `0x${crypto.randomUUID().replaceAll("-", "").repeat(2)}`;
 
   await page.goto(link);
   await page.getByLabel("I’m new to").check();
@@ -415,11 +441,7 @@ test("a brand new tester clicks Start test once and lands in the test", async ({
   await page.getByRole("button", { name: "Start test" }).click();
   await expect(page.getByRole("heading", { name: "Adding test CKB to your account." })).toBeVisible();
   await shot(page, "n1-funding");
-  for (let { grant } = await internal("/grants/lease"); grant; { grant } = await internal("/grants/lease")) {
-    const txHash = hash();
-    await internal(`/grants/${grant.id}/signed`, { txHash, rawTx: "{}" });
-    await internal(`/grants/${grant.id}/confirmed`, { txHash });
-  }
+  await sendGrants();
   // Nothing else to click in our app. The wallet asks for its own approval here.
   await expect(page.getByRole("heading", { name: "Approve it in your wallet." })).toBeVisible();
   await shot(page, "n2-approve");
