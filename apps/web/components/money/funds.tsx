@@ -3,7 +3,7 @@
 import { ArrowRight, Check, CircleHelp, Clock3, ExternalLink, TriangleAlert, WalletMinimal } from "lucide-react";
 import Link from "next/link";
 import QRCode from "qrcode";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { SHANNONS_PER_CKB } from "@frictionless/contracts";
 import { api } from "../api.ts";
 import { CopyLink } from "../studies/invite.tsx";
@@ -27,11 +27,18 @@ function MoneyPage({ title, sub, children }: { title: string; sub: string; child
   const { user, connect, cancelConnect } = useSession();
   const { busy, error, run } = useAction();
   const [money, setMoney] = useState<Money | null>(null);
-  const load = async () => {
-    const wallet = await connect();
+  const load = async (quiet = false) => {
+    const wallet = await connect({ quiet });
     const [address, balances, channels] = await Promise.all([wallet.address(), wallet.balances(), wallet.channels()]);
     setMoney({ wallet, address, onChain: balances.wallet, canSend: balances.canSend, canReceive: balances.canReceive, channels });
   };
+  // Opens by itself when that needs no sign-in window. The button is there for when it can't.
+  const tried = useRef(false);
+  useEffect(() => {
+    if (!user?.payments || tried.current) return;
+    tried.current = true;
+    load(true).catch(() => {});
+  });
   return (
     <Shell section="payments" width="mini moneyPage">
       {user === undefined ? <Loading /> : !user ? <SignInNotice /> : !user.payments ? (
@@ -42,7 +49,7 @@ function MoneyPage({ title, sub, children }: { title: string; sub: string; child
           <Title sub={sub}>{title}</Title>
           <div className="card stack pad">
             <p>Open your wallet to continue. We’ll show your balance before anything happens.</p>
-            <button className="btn primary" disabled={busy} onClick={() => run(load)}>{busy ? "Opening your wallet…" : "Open wallet"}</button>
+            <button className="btn primary" disabled={busy} onClick={() => run(() => load())}>{busy ? "Opening your wallet…" : "Open wallet"}</button>
             {busy && <button className="btn ghost" onClick={cancelConnect}>Cancel</button>}
             <ErrorText>{error}</ErrorText>
           </div>
