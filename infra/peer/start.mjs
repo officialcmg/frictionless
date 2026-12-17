@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync, statSync } from 'node:fs'
 import { acceptor, internal } from './acceptor.mjs'
+import { confirmations, schedule } from './confirmations.mjs'
 import { spawn } from 'node:child_process'
 import { setTimeout as delay } from 'node:timers/promises'
 
@@ -36,6 +37,10 @@ for (const file of ['/ckb/key', '/fiber/sk', '/fiber/store/CURRENT'])
 const expectedNode = '0x022f73127b6f18d32c526c01b34f420dc37bf26e7d1014a88c5158ca2fb09a7906'
 const enabled = process.env.ACCEPT_CHANNELS === 'true'
 const api = enabled ? internal(process.env.API_URL, process.env.INTERNAL_TOKEN) : null
+const confirm =
+  process.env.CONFIRM_PAYMENTS === 'true'
+    ? confirmations({ api: internal(process.env.API_URL, process.env.INTERNAL_TOKEN, 'payments') })
+    : null
 writeFileSync(dir + '/testnet.yml', config)
 const child = spawn(
   '/usr/local/bin/fnn',
@@ -81,6 +86,8 @@ for (let i = 0; i < 90; i++) {
   )
     break
   console.log('Testnet peer ready. API acceptance enabled:', enabled)
+  const timers = []
+  if (confirm) timers.push(schedule(confirm, 'Payment confirmation unavailable'))
   if (api) {
     const service = acceptor({
       file: '/data/acceptor.sqlite',
@@ -92,11 +99,9 @@ for (let i = 0; i < 90; i++) {
           : undefined,
       allowPay: process.env.ACCEPT_PAY_CHANNELS === 'true',
     })
-    const timer = setInterval(() => {
-      service.poll().catch(() => console.error('Acceptance paused. Check peer, API and journal.'))
-    }, 2000)
-    for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => clearInterval(timer))
+    timers.push(schedule(service, 'Acceptance paused. Check peer, API and journal.'))
   }
+  for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => timers.forEach(clearInterval))
   process.exitCode = 0
   break
 }

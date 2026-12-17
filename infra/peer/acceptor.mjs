@@ -6,7 +6,8 @@ const chain = '0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f960
 const hash = (x) => /^0x[0-9a-f]{64}$/.test(x)
 const normalize = (x) => '0x' + x.replace(/^0x/i, '').toLowerCase()
 
-export function internal(url, token) {
+export function internal(url, token, scope = 'channels') {
+  if (scope !== 'channels' && scope !== 'payments') throw Error('Invalid API scope')
   const base = new URL(url)
   if (
     !token ||
@@ -21,7 +22,7 @@ export function internal(url, token) {
   )
     throw Error('Invalid internal API configuration')
   return async (path, body) => {
-    const response = await fetch(url + '/internal/channels/' + path, {
+    const response = await fetch(url + '/internal/' + scope + '/' + path, {
       method: 'POST',
       redirect: 'error',
       signal: AbortSignal.timeout(5000),

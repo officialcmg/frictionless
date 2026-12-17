@@ -3,7 +3,7 @@ FROM node:24-bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libstdc++6 tini && rm -rf /var/lib/apt/lists/*
 COPY --from=fiber /usr/local/bin/fnn /usr/local/bin/fnn
 COPY --from=fiber /usr/local/share/fiber /usr/local/share/fiber
-COPY start.mjs acceptor.mjs /app/
+COPY start.mjs acceptor.mjs confirmations.mjs /app/
 EXPOSE 8228
 ENTRYPOINT ["/usr/bin/tini", "--"]
 CMD ["node", "/app/start.mjs"]
