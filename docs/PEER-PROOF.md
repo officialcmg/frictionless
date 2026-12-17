@@ -200,3 +200,21 @@ The local peer image includes a separate two-second poller behind `CONFIRM_PAYME
 38 local infrastructure checks and 34 local API and PostgreSQL checks passed with zero skips. They covered failed, unknown and in-flight results, wrong hashes, duplicate entries, lost replies, overlapping ticks, unavailable API, a working acceptor during the outage, and idempotent settlement. The Linux peer image built locally. No additional restart or deployment took place. Automatic receipt confirmation remains unverified end to end on the live service.
 
 Final read-only check on 17 December 2026 confirmed that both services were running with their single-pilot locks, identity files and journals in place. Researcher channel acceptance and automatic peer confirmation were off. The final infrastructure rerun passed 38 of 38 checks.
+
+## Offline tester settlement · 17 December 2026
+
+The API still limited payments to three test accounts during this check. The grant worker stopped before the [single peer transfer](../infra/TESTNET-FUNDS.md). With three ready channels, no pending openings and no outstanding transfers, the old peer writer stopped. Railway recorded an offline volume backup of 832 MB before the one replacement started from `70507e6`.
+
+The replacement matched the previous stock Fiber 0.10.1 binary checksum, identity, testnet chain, funding lock, storage volume, TCP endpoint and all three channel IDs, funding outpoints and balances. All three returned ready. Native auto-accept stayed at zero. Both application approval modes and peer confirmation were enabled. Both services dropped their single-pilot flags. The grant worker resumed from the same volume with one completed journal entry and no outstanding grants.
+
+The pilot tester’s browser remained closed. The hosted wallet node remained online. The creator confirmed the accepted attempt once in the live app. The browser made one send request and displayed **Paid** 1.842 seconds after the confirmation action began. The invoice was settled with successful provider and sender observations. No tester action or manual status check was needed.
+
+| Account | Can send before → after (test CKB) | Can receive before → after (test CKB) |
+| --- | ---: | ---: |
+| Creator | 99.60 → 29.53 | 400.40 → 470.47 |
+| Pilot tester | 0 → 70 | 500 → 430 |
+| Original tester | 400 → 400 | 100 → 100 |
+
+The peer’s channel balances showed a 70.07 debit and a 70 credit. The difference matched the quoted 0.07 routing fee. All three channels remained ready with no pending transfers. The 20 test CKB follow-up was untouched.
+
+After settlement, the running production API reported `PAYMENTS=on` and the public health endpoint returned `{"ok":true}`. No additional account or payment was used to check public access.

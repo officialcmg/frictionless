@@ -8,6 +8,9 @@ Use this wallet for the Frictionless Railway peer and channel setup for our own 
 | 17 Dec 2026 | One plain cell for the tester-initiated channel trial | −225 | 0.00000464 | 99,774.99999536 |
 | 17 Dec 2026 | One plain cell for the creator’s private channel setup | −1,000 | 0.00000464 | 98,774.99999072 |
 | 17 Dec 2026 | One automatic grant for the isolated tester pilot | −225 | 0.00000464 | 98,549.99998608 |
+| 17 Dec 2026 | One transfer to the verified testnet peer funding lock | −18,000 | 0.00000464 | 80,549.99998144 |
+
+With the worker stopped, the signed transaction was saved privately before its single broadcast. The committed outputs were 18,000 to the peer and one plain change cell of 80,549.99998144 to the grant wallet. The peer held 26,699.99999262 on chain immediately afterwards. The [70 test CKB reward](../docs/PEER-PROOF.md#offline-tester-settlement--17-december-2026) used existing channel balances and made no further debit from this wallet.
 
 The peer's earlier 10,000 test CKB faucet grant is separate. The first two tester-initiated negotiations ended without settlement. The [verified private channel](../docs/PEER-PROOF.md#verified-private-channel--17-december-2026) used existing balances only.
 
