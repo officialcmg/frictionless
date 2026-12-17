@@ -14,7 +14,7 @@ test("compare a finding across two studies without assuming an untagged issue di
   const report = (count: number) => ({
     submitted: 5, findings: [{ id: "fee", title: "Mistook funding for a fee", attempts: Array.from({ length: count }, (_, i) => ({ id: String(i) })) }],
   });
-  await page.route("**/api/me", route => route.fulfill({ json: { user: { id: "owner", name: "Chris M", payments: false } } }));
+  await page.route("**/api/me", route => route.fulfill({ json: { user: { id: "owner", name: "Chris M", payments: false, setup: false } } }));
   await page.route("**/api/studies", route => route.fulfill({ json: studies }));
   await page.route("**/api/studies/original/report", route => route.fulfill({ json: report(3) }));
   await page.route("**/api/studies/original/retest", route => route.fulfill({ json: { id: "new", reason: null } }));

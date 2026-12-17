@@ -11,7 +11,7 @@ const client = new ccc.ClientPublicTestnet();
 export async function testApp() {
   const db = await testDatabase();
   await migrate(db.pool);
-  const app = buildApp({ webOrigin: origin, keywayAppId: "app_test", secureCookies: true, linkSecret: "x".repeat(32), payments: "on" }, db.pool);
+  const app = buildApp({ webOrigin: origin, keywayAppId: "app_test", secureCookies: true, linkSecret: "x".repeat(32), payments: "on", internalToken: "t".repeat(32) }, db.pool);
   return { app, pool: db.pool, close: async () => { await app.close(); await db.drop(); } };
 }
 

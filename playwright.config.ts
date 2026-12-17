@@ -8,7 +8,7 @@ if (!database) throw new Error("Run `npm run e2e`, which starts a throwaway data
 const real = { web: "http://localhost:3100", api: "http://localhost:4100" };
 const simulated = { web: "http://localhost:3101", api: "http://localhost:4101" };
 const apiEnv = (web: string, port: string, payments: string) => ({
-  DATABASE_URL: database, WEB_ORIGIN: web, KEYWAY_APP_ID: appId, LINK_SECRET: "e2e-only-".repeat(5), PORT: port, PAYMENTS: payments,
+  DATABASE_URL: database, WEB_ORIGIN: web, KEYWAY_APP_ID: appId, LINK_SECRET: "e2e-only-".repeat(5), PORT: port, PAYMENTS: payments, INTERNAL_TOKEN: "e2e-only-".repeat(5),
 });
 
 const desktop = { ...devices["Desktop Chrome"], channel: "chrome", viewport: { width: 1440, height: 980 } };

@@ -5,6 +5,7 @@ import Link from "next/link";
 import QRCode from "qrcode";
 import { useState, type ReactNode } from "react";
 import { SHANNONS_PER_CKB } from "@frictionless/contracts";
+import { api } from "../api.ts";
 import { CopyLink } from "../studies/invite.tsx";
 import { useSession } from "../session.tsx";
 import { Back, ckb, ErrorText, Go, Line, Loading, Notice, Row, Shell, SignInNotice, TestnetNote, TextField, Title, useAction } from "../ui.tsx";
@@ -115,6 +116,7 @@ export function Withdraw() {
 const RESERVE = 62n * SHANNONS_PER_CKB;
 
 export function SetUpPayments() {
+  const { user } = useSession();
   const { busy, error, run } = useAction();
   const [amount, setAmount] = useState("1000");
   const [result, setResult] = useState<"opening" | "reserve" | null>(null);
@@ -137,11 +139,12 @@ export function SetUpPayments() {
           <div className="card stack pad">
             <Row label="On-chain wallet">{show(money.onChain)}</Row>
             <Line />
-            <TextField label="For paying testers, in CKB" value={amount} onChange={setAmount} error={value === null ? "Enter an amount, such as 1000" : value < 100n * SHANNONS_PER_CKB ? "A channel needs at least 100 CKB." : short ? "Leave room in your wallet for the reserve and fees." : undefined} />
+            <TextField label="For paying testers, in CKB" value={amount} onChange={setAmount} error={value === null ? "Enter an amount, such as 1000" : value <= 100n * SHANNONS_PER_CKB ? "Enter more than 100 CKB. 100 of it stays in the channel as a deposit." : short ? "Leave room in your wallet for the reserve and fees." : undefined} />
             <Row label="Separate reserve, first time only">{show(RESERVE)}</Row>
             <details><summary>What is the reserve for?</summary><p>It covers the cost of recovering funds if the channel closes unexpectedly. It’s held separately from what you can spend.</p></details>
             <p>You may be asked to set a daily limit too. Check the final amounts and network fee before approving.</p>
-            <button className="btn primary" disabled={busy || value === null || value < 100n * SHANNONS_PER_CKB || short} onClick={() => run(async () => {
+            <button className="btn primary" disabled={busy || value === null || value <= 100n * SHANNONS_PER_CKB || short} onClick={() => run(async () => {
+              if (user?.setup) await api("/me/setup", { kind: "pay", node: await money.wallet.nodeId() });
               const { reserveMissing } = await money.wallet.openChannel(value!);
               setResult(reserveMissing ? "reserve" : "opening");
               await refresh();

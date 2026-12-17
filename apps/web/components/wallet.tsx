@@ -11,6 +11,9 @@ type Approve = (quote: Quote) => Promise<boolean>;
 const friendly = (problem: unknown, fallback: string) => friendlyKeyWayError(problem instanceof Error ? problem.message : fallback);
 const toHex = (value: bigint): `0x${string}` => `0x${value.toString(16)}`;
 const DAY_SECONDS = 86_400;
+const PEER = process.env.NEXT_PUBLIC_FIBER_PEER;
+const PEER_ADDRESS = process.env.NEXT_PUBLIC_FIBER_PEER_ADDRESS;
+const withPrefix = (key: string) => `0x${key.toLowerCase().replace(/^0x/, "")}`;
 
 export default function Wallet(props: WalletProps) {
   // KeyWay shows no payment dialog of its own. Only a payment someone is approving right now can pass.
@@ -97,6 +100,7 @@ function paymentWallet(fiber: { current: ReturnType<typeof useFiber> }, ckbWalle
   };
   const wallet: FundsWallet = {
     address: () => signer().getRecommendedAddress(),
+    nodeId: async () => withPrefix((await node().nodeInfo()).pubkey),
     async channels() {
       const shown: Partial<Record<string, Channel["status"]>> = { pending: "opening", ready: "ready", closing: "closing" };
       return (await fiber.current.refreshChannels()).flatMap((c) => {
@@ -105,8 +109,13 @@ function paymentWallet(fiber: { current: ReturnType<typeof useFiber> }, ckbWalle
       });
     },
     async openChannel(amount) {
-      const peer = process.env.NEXT_PUBLIC_FIBER_PEER;
-      const opened = await fiber.current.openChannel({ fundingAmount: amount, public: false, ...(peer && { peer }) });
+      const open = () => fiber.current.openChannel({ fundingAmount: amount, public: false, ...(PEER && { peer: PEER }) });
+      const opened = await open().catch(async (problem: unknown) => {
+        // A new wallet may not have heard of our payment node yet, so introduce them and ask again.
+        if (!PEER || !PEER_ADDRESS || !/network graph|announces no address|could not connect/i.test(String(problem instanceof Error ? problem.message : problem))) throw problem;
+        await node().connectPeer({ pubkey: PEER, address: PEER_ADDRESS });
+        return open();
+      });
       return { reserveMissing: Boolean(opened.feeReserveError) };
     },
     closeChannel: (id) => fiber.current.closeChannel(id as `0x${string}`),
@@ -133,7 +142,7 @@ function paymentWallet(fiber: { current: ReturnType<typeof useFiber> }, ckbWalle
         allow_trampoline_routing: true });
       // A little short of the real end, so nobody starts paying a request that's about to run out.
       return { invoice: created.invoice_address, paymentHash: created.invoice.data.payment_hash, expiresAt: new Date(Date.now() + (DAY_SECONDS - 600) * 1000).toISOString(),
-        viaNode: channel.public ? null : `0x${channel.peer.toLowerCase().replace(/^0x/, "")}` };
+        viaNode: channel.public ? null : withPrefix(channel.peer) };
     },
     async read(invoice) {
       const { invoice: parsed } = await fiber.current.parseInvoice({ invoice });

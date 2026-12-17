@@ -30,8 +30,9 @@ export type VerifyRequest = {
 };
 
 /** `identity` is the person's own wallet key, so the page can tell if a different wallet is open. */
-export type Me = { user: { id: string; identity: string; name: string | null; payments: boolean } | null };
+export type Me = { user: { id: string; identity: string; name: string | null; payments: boolean; /** Whether automatic payment setup is on for them. */ setup: boolean } | null };
 
 export type ErrorResponse = { error: { code: string; message: string } };
 export * from "./study.ts";
 export * from "./payment.ts";
+export * from "./setup.ts";

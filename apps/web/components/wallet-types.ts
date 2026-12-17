@@ -25,6 +25,8 @@ export type Channel = { id: string; status: "opening" | "ready" | "closing"; can
 /** Moving CKB in and out. KeyWay shows its own confirmation, with the real fee, before anything is signed. */
 export type FundsWallet = PaymentWallet & {
   address: () => Promise<string>;
+  /** This person's own Fiber node. */
+  nodeId: () => Promise<string>;
   channels: () => Promise<Channel[]>;
   /** Moves wallet CKB into a new payment channel. `reserveMissing` means it opened, but its safety reserve didn't arrive. */
   openChannel: (amount: bigint) => Promise<{ reserveMissing: boolean }>;

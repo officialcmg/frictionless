@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, Lock, Users, WifiOff } from "lucide-react";
+import { ArrowLeft, ArrowRight, Lock, Users, Wallet, WifiOff } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -48,9 +48,10 @@ function Intro({ study, path, reload }: { study: Data; path: string; reload: () 
   });
   const checkRoom = () => run(async () => setRoom((await (await connect()).balances()).canReceive));
   if (room !== null && room < need) return (
-    <Notice label="Payment setup" title="We can’t deliver your reward yet." icon={WifiOff}
-      text={`This test needs room for ${ckb(need.toString())} test CKB${study.followUpReward ? ", including a possible follow-up" : ""}. You can currently receive ${ckb(room.toString())}. Your place hasn’t been used. Adding money to your wallet won’t fix this.`}>
-      <button className="btn primary" disabled={busy} onClick={checkRoom}>{busy ? "Checking…" : "Check again"}</button><Link className="btn" href="/explore">Explore tests</Link>
+    <Notice label="Payment setup" title={user?.setup && room === 0n ? "Get set up to be paid first." : "We can’t deliver your reward yet."} icon={user?.setup && room === 0n ? Wallet : WifiOff}
+      text={user?.setup && room === 0n ? `You need a payment account before you start, so your ${ckb(need.toString())} test CKB can reach you. It takes about three minutes and costs you nothing. Your place hasn’t been used.` : `This test needs room for ${ckb(need.toString())} test CKB${study.followUpReward ? ", including a possible follow-up" : ""}. You can currently receive ${ckb(room.toString())}. Your place hasn’t been used. Adding money to your wallet won’t fix this.`}>
+      {user?.setup && room === 0n && <Go href={`/payments/receive?next=${encodeURIComponent(path)}`}>Get set up</Go>}
+      <button className={user?.setup && room === 0n ? "btn" : "btn primary"} disabled={busy} onClick={checkRoom}>{busy ? "Checking…" : "Check again"}</button><Link className="btn" href="/explore">Explore tests</Link>
     </Notice>
   );
   if (room !== null) return (

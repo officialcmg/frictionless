@@ -10,11 +10,13 @@ const schema = z.object({
   /** Who can pay and be paid in the app: "off", "on", or a comma-separated list of user IDs. */
   PAYMENTS: z.string().default("off").refine((value) => value === "off" || value === "on" || value.split(",").every((id) => z.uuid().safeParse(id).success),
     'must be "off", "on" or user IDs'),
+  /** Shared by our own services. Without it, automatic payment setup stays off. */
+  INTERNAL_TOKEN: z.string().min(32).optional(),
   PORT: z.coerce.number().int().default(4000),
   HOST: z.string().default("::"),
 });
 
-export type Config = { databaseUrl: string; webOrigin: string; keywayAppId: string; linkSecret: string; payments: string; port: number; host: string; secureCookies: boolean };
+export type Config = { databaseUrl: string; webOrigin: string; keywayAppId: string; linkSecret: string; payments: string; internalToken: string | undefined; port: number; host: string; secureCookies: boolean };
 
 export function readConfig(env: NodeJS.ProcessEnv): Config {
   const parsed = schema.safeParse(env);
@@ -26,7 +28,7 @@ export function readConfig(env: NodeJS.ProcessEnv): Config {
   }
   return {
     databaseUrl: value.DATABASE_URL, webOrigin: value.WEB_ORIGIN, keywayAppId: value.KEYWAY_APP_ID,
-    linkSecret: value.LINK_SECRET, payments: value.PAYMENTS,
+    linkSecret: value.LINK_SECRET, payments: value.PAYMENTS, internalToken: value.INTERNAL_TOKEN,
     port: value.PORT, host: value.HOST, secureCookies: protocol === "https:",
   };
 }

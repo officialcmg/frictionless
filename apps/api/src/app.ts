@@ -8,6 +8,7 @@ import { registerAttempts } from "./attempts.ts";
 import type { Config } from "./config.ts";
 import { HttpError, parse } from "./http.ts";
 import { registerPayments } from "./payments.ts";
+import { isInternal, registerSetup } from "./setup.ts";
 import { verifiedIdentity } from "./signature.ts";
 import { registerStudies } from "./studies.ts";
 
@@ -27,7 +28,7 @@ const hash = (value: string) => createHash("sha256").update(value).digest();
 const token = () => randomBytes(32).toString("base64url");
 
 export function buildApp(
-  config: Pick<Config, "webOrigin" | "keywayAppId" | "secureCookies" | "linkSecret" | "payments">,
+  config: Pick<Config, "webOrigin" | "keywayAppId" | "secureCookies" | "linkSecret" | "payments"> & { internalToken?: string | undefined },
   pool: Pool,
   options: { logger?: boolean } = {},
 ): FastifyInstance {
@@ -46,6 +47,7 @@ export function buildApp(
 
   app.addHook("onRequest", async (request) => {
     if (request.method === "GET" || request.method === "HEAD") return;
+    if (isInternal(request, config.internalToken)) return;
     if (request.headers.origin !== config.webOrigin) {
       throw new HttpError(403, "wrong_origin", "This request did not come from Frictionless.");
     }
@@ -80,6 +82,7 @@ export function buildApp(
     reply.status(404).send({ error: { code: "not_found", message: "Not found." } } satisfies ErrorResponse));
 
   const canPay = (id: string) => config.payments === "on" || config.payments.split(",").includes(id);
+  const canSetUp = (id: string) => Boolean(config.internalToken) && canPay(id);
 
   async function currentUser(request: FastifyRequest): Promise<Me["user"]> {
     const value = request.cookies[names.session];
@@ -89,7 +92,7 @@ export function buildApp(
        where s.token_hash = $1 and s.revoked_at is null and s.expires_at > now()`,
       [hash(value)],
     );
-    return rows[0] ? { ...rows[0], payments: canPay(rows[0].id) } : null;
+    return rows[0] ? { ...rows[0], payments: canPay(rows[0].id), setup: canSetUp(rows[0].id) } : null;
   }
 
   app.get("/health", async () => {
@@ -143,7 +146,7 @@ export function buildApp(
       return user.rows[0] as { id: string; name: string | null };
     });
     reply.setCookie(names.session, sessionToken, { ...cookieOptions, maxAge: SESSION_SECONDS });
-    return { user: { id, identity, name, payments: canPay(id) } };
+    return { user: { id, identity, name, payments: canPay(id), setup: canSetUp(id) } };
   });
 
   app.post("/auth/logout", async (request, reply): Promise<Me> => {
@@ -168,10 +171,12 @@ export function buildApp(
 
   registerStudies(app, pool, requireUser, config.linkSecret);
   registerAttempts(app, pool, requireUser);
-  registerPayments(app, pool, async (request) => {
+  const requirePayer = async (request: FastifyRequest) => {
     const id = await requireUser(request);
     if (!canPay(id)) throw new HttpError(403, "payments_off", "Payments aren't switched on yet.");
     return id;
-  });
+  };
+  registerPayments(app, pool, requirePayer);
+  registerSetup(app, pool, requirePayer, config.internalToken);
   return app;
 }

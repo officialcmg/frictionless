@@ -67,7 +67,7 @@ export function Overview() {
         <section className="card mtile">
           <div className="mcap"><Layers aria-hidden="true" />Payment balance</div><Amount value={balances ? balances.canSend.toString() : null} />
           <p>Your spendable Fiber balance. Receiving a reward adds to it. Paying a tester reduces it.</p>
-          {balances && user?.payments && <div className="actions">{balances.canSend > 0n || balances.canReceive > 0n ? <Link className="btn" href="/payments/manage">Manage funds<ArrowRight aria-hidden="true" /></Link> : <Link className="btn" href="/payments/setup">Set up payments<ArrowRight aria-hidden="true" /></Link>}</div>}
+          {balances && user?.payments && <div className="actions">{balances.canSend > 0n || balances.canReceive > 0n ? <Link className="btn" href="/payments/manage">Manage funds<ArrowRight aria-hidden="true" /></Link> : <><Link className="btn" href="/payments/setup">Set up to pay testers</Link>{user.setup && <Link className="btn" href="/payments/receive">Set up to be paid</Link>}</>}</div>}
         </section>
       </div>
       <ErrorText>{error}</ErrorText>
