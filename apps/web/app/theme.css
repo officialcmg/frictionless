@@ -21,6 +21,8 @@ body {
 ::selection { background:var(--sun); color:var(--ink); }
 .frame { overflow-x:clip; }
 .page { background:radial-gradient(520px 300px at 100% 150px, #f2c96d30, transparent 70%), radial-gradient(460px 320px at 0 520px, #91cdb526, transparent 70%), var(--paper); }
+/* The photo has the plain paper colour baked in, so tints behind it would show its edges. */
+.page:has(> .home) { background:var(--paper); }
 
 /* Type */
 h1, h2, h3, .brand, .number, .amt { font-family:var(--head); }
@@ -127,11 +129,8 @@ input.field:focus, textarea.field:focus, select.field:focus, .num:focus-within {
 
 /* Pages arrive gently. Sections holding a picture don't fade, because the browser would load the picture late. */
 @media (prefers-reduced-motion:no-preference) {
-  @keyframes rise { from { opacity:0; translate:0 14px; } }
-  .main > :not(:has(img)) { animation:rise .4s cubic-bezier(.2,.7,.2,1) backwards; }
-  .main > :nth-child(2) { animation-delay:.06s; }
-  .main > :nth-child(3) { animation-delay:.12s; }
-  .main > :nth-child(n+4) { animation-delay:.18s; }
+  @keyframes rise { from { opacity:.4; translate:0 6px; } }
+  .main > :not(:has(img)) { animation:rise .18s ease-out backwards; }
   @keyframes wobble { 0%,100% { rotate:-8deg; } 50% { rotate:6deg; } }
   .center .symbol { animation:wobble 5s ease-in-out infinite; transform:none; }
 }

@@ -445,6 +445,8 @@ test("a brand new tester clicks Start test once and lands in the test", async ({
   // Nothing else to click in our app. The wallet asks for its own approval here.
   await expect(page.getByRole("heading", { name: "Approve it in your wallet." })).toBeVisible();
   await shot(page, "n2-approve");
-  await expect(page.getByRole("heading", { name: "What do you think happens next?" })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole("heading", { name: "Approved. Almost there." })).toBeVisible();
+  await shot(page, "n3-almost");
+  await expect(page.getByRole("heading", { name: "What do you think happens next?" })).toBeVisible({ timeout: 20_000 });
   expect((await call(page, "/api/me/setup")).data.receive).toEqual({ state: "opened", retryAt: null });
 });

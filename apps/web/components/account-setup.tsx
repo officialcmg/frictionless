@@ -7,8 +7,14 @@ import { api } from "./api.ts";
 import { ckb, Notice } from "./ui.tsx";
 import type { FundsWallet } from "./wallet-types.ts";
 
-type Stage = "funding" | "approve";
-const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+type Stage = "funding" | "approve" | "opening";
+/** Waits, but not a moment longer than needed once someone comes back to the page. */
+const wait = (ms: number) => new Promise<void>((done) => {
+  const finish = () => { clearTimeout(timer); document.removeEventListener("visibilitychange", back); done(); };
+  const back = () => { if (document.visibilityState === "visible") finish(); };
+  const timer = setTimeout(finish, ms);
+  document.addEventListener("visibilitychange", back);
+});
 
 /**
  * Makes sure someone can be paid, as part of whatever they were already doing. Most people have nothing to do.
@@ -39,9 +45,23 @@ export function useAccountSetup() {
         if (receive.state === "failed") throw new Error("We couldn't finish setting up your payment account. This is a problem on our side. Anything you've earned is still owed to you.");
         if (receive.retryAt) throw new Error(`The last try didn't finish. You can try again at ${new Date(receive.retryAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.`);
         setStage("approve");
-        await wallet.openChannel(TESTER_CHANNEL);
+        // A phone that locks or switches apps can lose the wallet's reply, so watch the account itself as well.
+        // The wallet keeps finishing its own part in the background.
+        let settled = false;
+        const watch = async () => {
+          while (!settled) {
+            await pause();
+            // A check that was cut off mid-way must not hold up the next one.
+            if (await Promise.race([enough().catch(() => false), wait(10_000).then(() => false)])) return;
+            // Our payment node tells the server as soon as it sees their approval go through.
+            const seen = await Promise.race([api<Setup>("/me/setup").catch(() => null), wait(10_000).then(() => null)]);
+            if (!settled && seen?.receive.state === "opened") setStage("opening");
+          }
+        };
+        try { await Promise.race([wallet.openChannel(TESTER_CHANNEL), watch()]); } finally { settled = true; }
+        if (await enough()) return void await opened();
       }
-      setStage("approve");
+      setStage("opening");
       while (await opening()) await pause();
       await opened();
     } finally { setStage(null); }
@@ -51,6 +71,8 @@ export function useAccountSetup() {
 
 export const SetupProgress = ({ stage, then }: { stage: Stage; then: string }) => stage === "funding" ? (
   <Notice label="Getting you ready" title="Adding test CKB to your account." text={`It covers the network’s costs, so you pay nothing. This takes a minute or two, then ${then}.`} icon={Clock3} />
+) : stage === "opening" ? (
+  <Notice label="Getting you ready" title="Approved. Almost there." text={`The network is confirming your account, which takes about a minute. There’s nothing else to do. Keep this page open, and ${then}.`} icon={Clock3} />
 ) : (
   <Notice label="Getting you ready" title="Approve it in your wallet." icon={Wallet}
     text={`This opens the account your rewards arrive in. ${ckb(TESTER_CHANNEL.toString())} test CKB moves into it and 62 is kept as a safety reserve, all from what we sent you. You only do this once. After you approve it takes about a minute, then ${then}.`} />

@@ -1,5 +1,7 @@
 # Frictionless · approved review V4
 
+**The look changed on 17 December 2026.** The owner approved the design in [pull request 1](https://github.com/officialcmg/frictionless/pull/1), which lives in [theme.css](../../apps/web/app/theme.css). Review V4 below is still the reference for screens, steps and wording, but not for colours, type or decoration.
+
 The owner marked UI design complete on 16 December 2026. This is a local visual reference, using illustrative data and simulated payments. Open [index.html](index.html) in Chrome, or serve this folder alone on localhost for clipboard testing. See [all 71 screen IDs](SCREENS.md). Use a fresh browser profile for repeatable fixture state. Saved notes are browser-local and excluded from the snapshot.
 
 ## Reproduction
