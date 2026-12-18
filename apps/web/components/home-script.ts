@@ -77,23 +77,63 @@ export function startHome(root: HTMLElement) {
     scenes.observe(scene);
   }
 
-  // Five people set off down the page as it scrolls. Three stop at the same screen.
-  const tracks = all("[data-progress]");
-  let frame = 0;
-  const measure = () => {
-    frame = 0;
-    for (const track of tracks) {
-      const box = track.getBoundingClientRect();
-      const p = Math.min(1, Math.max(0, (innerHeight * 0.72 - box.top) / (box.height * 0.82)));
-      track.style.setProperty("--p", p.toFixed(4));
-      track.toggleAttribute("data-stuck", p >= 0.52);
-      track.toggleAttribute("data-done", p >= 0.98);
+  // The voyage: while its stage is pinned, scrolling sails the boat along the course, island to island.
+  // Each stretch of scroll is either sailing or waiting at a dock, so every card gets time to be read.
+  const voyages = all("[data-voyage]").flatMap((voyage) => {
+    const path = voyage.querySelector<SVGPathElement>(".lane-go");
+    if (!path) return [];
+    const length = path.getTotalLength();
+    const dock = (x: number, y: number) => {
+      let best = 0, near = Infinity;
+      for (let i = 0; i <= 600; i++) {
+        const point = path.getPointAtLength((i / 600) * length);
+        const far = (point.x - x) ** 2 + (point.y - y) ** 2;
+        if (far < near) { near = far; best = i / 600; }
+      }
+      return best;
+    };
+    const [a, b, c, d] = [dock(560, 720), dock(1300, 1130), dock(2090, 850), dock(2850, 1280)] as [number, number, number, number];
+    const legs: [number, number][] = [[0, 0], [0.1, 0.03], [0.22, a], [0.32, a], [0.44, b], [0.68, b], [0.79, c], [0.88, c], [0.96, d], [1, d]];
+    voyage.dataset.live = "";
+    return [{ voyage, path, length, legs }];
+  });
+  const sail = () => {
+    for (const { voyage, path, length, legs } of voyages) {
+      const box = voyage.getBoundingClientRect();
+      const s = Math.min(1, Math.max(0, -box.top / Math.max(1, box.height - innerHeight)));
+      let along = 1;
+      for (let i = 1; i < legs.length; i++) {
+        const [from, start] = legs[i - 1]!, [to, end] = legs[i]!;
+        if (s > to) continue;
+        const t = (s - from) / (to - from);
+        along = start + (end - start) * (t * t * (3 - 2 * t));
+        break;
+      }
+      const here = path.getPointAtLength(along * length), next = path.getPointAtLength(Math.min(length, along * length + 6));
+      voyage.style.setProperty("--bx", here.x.toFixed(1));
+      voyage.style.setProperty("--by", here.y.toFixed(1));
+      voyage.style.setProperty("--ba", (Math.atan2(next.y - here.y, next.x - here.x) * 180 / Math.PI).toFixed(1));
+      voyage.style.setProperty("--go", (1 - along).toFixed(4));
+      voyage.style.setProperty("--s", s.toFixed(4));
+      voyage.dataset.stop = String(s < 0.12 ? 0 : s >= 0.2 && s < 0.36 ? 1 : s >= 0.42 && s < 0.55 ? 2 : s >= 0.55 && s < 0.71 ? 3 : s >= 0.77 && s < 0.91 ? 4 : s >= 0.94 ? 5 : -1);
+      voyage.toggleAttribute("data-stuck", s >= 0.55);
+      voyage.toggleAttribute("data-night", s >= 0.9);
     }
   };
-  for (const track of tracks) track.dataset.live = "";
+  let frame = 0;
+  const measure = () => { frame = 0; sail(); };
   measure();
   addEventListener("scroll", () => { frame ||= requestAnimationFrame(measure); }, { passive: true, signal });
   addEventListener("resize", () => { frame ||= requestAnimationFrame(measure); }, { signal });
+  // The chart: jump straight to a stop.
+  for (const { voyage } of voyages) {
+    for (const button of voyage.querySelectorAll<HTMLElement>("[data-jump]")) {
+      button.addEventListener("click", () => {
+        const box = voyage.getBoundingClientRect();
+        scrollTo({ top: scrollY + box.top + Number(button.dataset.jump) * (box.height - innerHeight), behavior: "smooth" });
+      }, { signal });
+    }
+  }
 
   // The hero and the example cards lean towards the pointer.
   for (const element of all(".s1, .tilt")) {
