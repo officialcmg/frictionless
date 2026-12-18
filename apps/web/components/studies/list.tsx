@@ -63,8 +63,9 @@ export function StudyList() {
                     <div className="entry" key={s.id}>
                       <Symbol icon={s.status === "draft" ? FilePenLine : MousePointer2} />
                       <div className="grow stack tight">
-                        <h3>{s.name || "Untitled study"}</h3>
+                        <h3><span className={`dotlive ${s.status === "draft" ? "draft" : s.status === "closed" ? "closed" : s.awaitingReview ? "review" : ""}`} aria-hidden="true" />{s.name || "Untitled study"}</h3>
                         <p>{s.status === "draft" ? "Draft · Not published yet" : `${s.status === "open" ? "Active" : "Completed"} · ${s.submitted} of ${s.slots} attempts${s.awaitingReview ? ` · ${s.awaitingReview} awaiting review` : ""}`}</p>
+                        {s.status !== "draft" && s.slots > 0 && <span className={`meter ${s.awaitingReview ? "review" : ""}`} aria-hidden="true"><i style={{ width: `${Math.min(100, Math.round((s.submitted / s.slots) * 100))}%` }} /></span>}
                       </div>
                       <Link className="link" href={s.status === "draft" ? `/studies/${s.id}/edit` : `/studies/${s.id}`}>{s.status === "draft" ? "Continue" : "View study"}<ArrowUpRight /></Link>
                     </div>

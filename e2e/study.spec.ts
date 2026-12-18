@@ -16,6 +16,8 @@ async function person(browser: Browser, options: object): Promise<Page> {
 /** Every screen on the way must fit its window and have loaded its images. */
 async function look(page: Page, name: string, project: string) {
   await page.waitForLoadState("networkidle");
+  // A picture that is still arriving isn't broken. One that failed is, and has no size once it settles.
+  await page.waitForFunction(() => [...document.images].every((i) => i.complete));
   await page.evaluate(() => document.fonts.ready);
   const result = await page.evaluate(() => ({
     sideways: document.documentElement.scrollWidth - window.innerWidth,
