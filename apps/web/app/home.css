@@ -7,7 +7,7 @@
 .home h2 { font-size:calc(5.1 * var(--u)); line-height:.98; letter-spacing:-.055em; margin:calc(2 * var(--u)) 0; }
 .home h2 em, .home .s1 h1 em { font-family:var(--font-display), Georgia, serif; font-style:italic; font-weight:400; letter-spacing:-.03em; }
 .home h2 em { display:block; font-size:1.13em; line-height:.96; color:var(--b); }
-.home .f, .home .s1-photo { transition:translate .6s cubic-bezier(.2,.7,.2,1); }
+.home .f { transition:translate .6s cubic-bezier(.2,.7,.2,1); }
 .home .f { position:absolute; translate:calc(var(--mx) * var(--k, 12) * 1px) calc(var(--my) * var(--k, 12) * 1px); }
 .home .tilt { --mx:0; --my:0; transform:perspective(900px) rotateX(calc(var(--my) * -4deg)) rotateY(calc(var(--mx) * 5deg)) rotate(var(--lean, 0deg)); transition:transform .35s cubic-bezier(.2,.7,.2,1); }
 .home .spot { display:grid; place-items:center; width:28px; height:28px; flex:none; border:var(--edge); border-radius:50% 50% 50% 4px; background:var(--coral); color:var(--ink); font:700 12px/1 var(--head); font-style:normal; box-shadow:0 5px 10px #25253a40; }
@@ -20,9 +20,7 @@
 .home .winhead b { font-family:var(--head); letter-spacing:-.03em; }
 .home .under { position:relative; padding:2px 8px; border:0; border-radius:6px; background:var(--sun); color:var(--ink); transition:background-color .4s; }
 
-.home .s1 { --mx:0; --my:0; position:relative; display:flex; align-items:center; min-height:clamp(540px, calc(50 * var(--u)), 740px); padding:calc(3 * var(--u)) var(--gutter); overflow:hidden; border-bottom:var(--edge); background:linear-gradient(90deg, var(--paper) 10%, #fcf8ec 46%); }
-.home .s1-stage { position:absolute; right:0; bottom:0; height:100%; aspect-ratio:1800 / 1012; }
-.home .s1-photo { display:block; width:100%; height:100%; -webkit-mask-image:linear-gradient(90deg, transparent 5%, #000 38%); mask-image:linear-gradient(90deg, transparent 5%, #000 38%); translate:calc(var(--mx) * -9px) calc(var(--my) * -6px); }
+.home .s1 { --mx:0; --my:0; position:relative; display:flex; align-items:center; min-height:clamp(540px, calc(50 * var(--u)), 740px); padding:calc(3 * var(--u)) var(--gutter); overflow:hidden; border-bottom:var(--edge); background:var(--paper); }
 .home .s1-copy { position:relative; z-index:2; max-width:calc(48 * var(--u)); }
 .home .s1 h1 { font-size:calc(8.4 * var(--u)); line-height:.88; letter-spacing:-.065em; font-weight:800; }
 .home .s1 h1 span { display:block; }
@@ -38,13 +36,7 @@
 .home .five img { width:46px; height:46px; margin-left:-11px; border:var(--edge); border-radius:50%; background:var(--tint); }
 .home .five img:first-child { margin-left:0; }
 .home .five svg { width:64px; height:28px; margin-left:12px; fill:none; stroke:var(--ink); stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round; rotate:160deg; }
-.home .s1-quote { left:43.6%; top:67.5%; z-index:3; display:grid; grid-template-columns:auto 1fr; column-gap:12px; align-items:center; margin:0; padding:12px 20px 12px 12px; background:#fff; border:var(--edge); border-radius:20px; box-shadow:6px 6px 0 var(--ink); rotate:-2.5deg; }
-.home .s1-quote img { grid-row:span 2; width:54px; height:54px; border:var(--edge); border-radius:50%; }
-.home .s1-quote figcaption { font-size:13px; color:var(--g); }
-.home .s1-quote figcaption b { color:var(--ink); }
-.home .s1-quote blockquote { margin:0; font:650 clamp(17px, calc(1.7 * var(--u)), 24px)/1.15 var(--head); letter-spacing:-.03em; white-space:nowrap; }
-.home .s1-pin { left:55.4%; top:43%; z-index:3; display:grid; place-items:center; width:36px; height:36px; border-radius:50% 50% 50% 4px; background:var(--coral); color:var(--ink); font:700 15px/1 var(--head); box-shadow:0 0 0 3px #fff, 0 0 0 4.5px var(--ink), 0 8px 16px #25253a4d; }
-.home .s1-stamp { left:86.5%; top:4%; width:calc(10.5 * var(--u)); height:calc(10.5 * var(--u)); overflow:visible; }
+.home .s1-stamp { left:auto; right:calc(2.4 * var(--u)); top:auto; bottom:calc(2.4 * var(--u)); z-index:2; width:calc(10.5 * var(--u)); height:calc(10.5 * var(--u)); overflow:visible; }
 .home .s1-stamp circle { fill:var(--sun); stroke:var(--ink); stroke-width:1.5; }
 .home .s1-stamp text { font:700 10.4px var(--font-inter), sans-serif; letter-spacing:.115em; text-transform:uppercase; fill:var(--ink); }
 .home .s1-stamp .cursor { fill:var(--ink); }
@@ -111,11 +103,6 @@
 .home .doors { display:grid; grid-template-columns:1.2fr 1fr; gap:calc(2 * var(--u)); margin:calc(3 * var(--u)) calc(var(--gutter) * .3) calc(1 * var(--u)); }
 .home .door { position:relative; display:block; height:calc(31 * var(--u)); overflow:hidden; isolation:isolate; border:var(--edge); border-radius:calc(3.4 * var(--u)); background:var(--paper); transition:translate .2s ease, box-shadow .2s ease; }
 .home a.door:hover { text-decoration:none; translate:-3px -3px; box-shadow:9px 9px 0 var(--ink); }
-.home .door::before { content:""; position:absolute; inset:0; z-index:-2; background:url(/home/builders.webp) center/cover; transition:scale .7s cubic-bezier(.2,.7,.2,1); }
-.home .door.earn::before { background-image:url(/home/testers.webp); background-position:center 35%; }
-.home .door:hover::before { scale:1.05; }
-.home .veil { position:absolute; inset:0; z-index:-1; background:linear-gradient(200deg, #5b45e626 15%, #5b45e6a6 55%, #4330c4f5 88%); }
-.home .earn .veil { background:linear-gradient(195deg, #f2c96d26 20%, #25253a59 58%, #25253aeb 90%); }
 .home .label { position:absolute; left:calc(2.8 * var(--u)); right:calc(2 * var(--u)); bottom:calc(2.4 * var(--u)); display:flex; align-items:center; gap:.2em; color:#fff; font:760 clamp(34px, calc(4.5 * var(--u)), 66px)/1 var(--head); letter-spacing:-.055em; }
 .home .label svg { width:.72em; height:.72em; stroke-width:2.6; transition:translate .25s ease; }
 .home .earn .label { color:var(--sun); }
@@ -135,8 +122,6 @@
   .home .s1-copy p { animation-delay:2s; }
   .home .s1 .row { animation-delay:2.08s; }
   .home .five { animation-delay:2.18s; }
-  .home .s1-quote { animation:pop .55s cubic-bezier(.2,.8,.2,1) 2.4s backwards; }
-  .home .s1-pin { animation:pop .5s cubic-bezier(.2,.8,.2,1) 2.7s backwards; }
   .home .s1-stamp { animation:pop .55s cubic-bezier(.2,.8,.2,1) 2.2s backwards; }
   .home .s1-stamp text { transform-origin:60px 60px; animation:spin 22s linear infinite; }
   .home .ticker > div { animation:slide 40s linear infinite; }
@@ -157,7 +142,6 @@
   /* Connecting lines draw as they pass through the window. */
   @supports (animation-timeline:view()) {
     @keyframes drift { to { translate:0 calc(3 * var(--u)); } }
-    .home .s1-stage { animation:drift linear both; animation-timeline:scroll(root); animation-range:0 90vh; }
   }
 }
 
@@ -172,14 +156,7 @@
   .home .s1 .btn { min-height:50px; padding:0 22px; font-size:16px; }
   .home .five { margin-top:22px; }
   .home .five img { width:40px; height:40px; }
-  .home .s1-stage { position:relative; order:2; width:190cqw; height:auto; margin:10px 0 0 calc(-82cqw - var(--gutter)); }
-  .home .s1-photo { -webkit-mask-image:linear-gradient(#0000, #000 16%); mask-image:linear-gradient(#0000, #000 16%); }
-  .home .s1-quote { left:45%; top:66%; padding:8px 14px 8px 8px; column-gap:9px; border-radius:16px; box-shadow:4px 4px 0 var(--ink); }
-  .home .s1-quote img { width:40px; height:40px; }
-  .home .s1-quote figcaption { font-size:11px; }
-  .home .s1-quote blockquote { font-size:16px; }
-  .home .s1-pin { width:30px; height:30px; font-size:13px; }
-  .home .s1-stamp { left:45.5%; top:3%; width:86px; height:86px; }
+  .home .s1-stamp { right:5cqw; top:auto; bottom:calc(92cqw + 26px); width:78px; height:78px; }
   .home .ticker { padding:11px 0; }
   .home .win { padding:0 18px 18px; gap:12px; box-shadow:6px 6px 0 var(--ink); }
   .home .insight, .home .compare { --lean:0deg; margin-right:6px; }
@@ -200,8 +177,6 @@
 }
 @container (min-width:521px) and (max-width:850px) {
   /* Tablets show more of the picture at a calmer size. */
-  .home .s1-stage { width:132cqw; margin-left:calc(-32cqw - var(--gutter)); }
-  .home .s1-quote { left:44%; }
 }
 
 /* ---- The voyage. Without scripts or with reduced motion it is a plain list of cards. ---- */
@@ -414,13 +389,9 @@
 }
 
 /* ---- Depth: light that drifts behind the hero, ghost numerals behind each statement, a corona around the night ring ---- */
-.home .s1::before { content:""; position:absolute; inset:-10% -5%; z-index:-1; pointer-events:none;
-  background:radial-gradient(38% 46% at 74% 30%, #7968e83d, transparent 70%), radial-gradient(30% 40% at 96% 78%, #ff8d7847, transparent 70%), radial-gradient(34% 44% at 46% 96%, #f2c96d52, transparent 70%), radial-gradient(26% 34% at 8% 8%, #91cdb540, transparent 70%); }
+.home .s1::before { content:""; position:absolute; inset:-10% 52% -10% -5%; z-index:-1; pointer-events:none;
+  background:radial-gradient(50% 46% at 46% 38%, #7968e830, transparent 70%), radial-gradient(44% 40% at 18% 100%, #f2c96d52, transparent 70%), radial-gradient(34% 34% at 6% 6%, #91cdb540, transparent 70%); }
 .home .s1 { isolation:isolate; }
-.home .s1-stage { transform-style:preserve-3d; transform:perspective(1500px) rotateY(calc(var(--mx) * -3.2deg)) rotateX(calc(var(--my) * 2.2deg)); transition:transform .6s cubic-bezier(.2,.7,.2,1); }
-.home .s1-quote { transform:translateZ(90px); }
-.home .s1-pin { transform:translateZ(60px); }
-.home .s1-stamp { transform:translateZ(130px); }
 .home .manifesto { isolation:isolate; overflow:clip; }
 .home .manifesto::before { content:""; position:absolute; left:-20%; right:-20%; top:8%; height:38%; z-index:-1; pointer-events:none; rotate:-11deg; background:linear-gradient(transparent, #f2c96d38 38%, #ff8d7830 52%, transparent); filter:blur(26px); }
 .home .stmt::after { content:attr(data-n); position:absolute; right:calc(-2 * var(--u)); top:50%; z-index:-1; translate:0 -50%; pointer-events:none; color:transparent; -webkit-text-stroke:2px #25253a17; font:800 calc(44 * var(--u))/.8 var(--head); letter-spacing:-.06em; }
@@ -454,8 +425,31 @@
   .home .icard:nth-child(3) { --x:70%; --y:66%; }
   .home .icard:nth-child(4) { --x:8%; --y:70%; }
   .home .icard:nth-child(5) { --x:40%; --y:82%; }
-  .home .s1-stage { transform:none; }
-  .home .s1-quote, .home .s1-pin, .home .s1-stamp { transform:none; }
+  .home .s1-stamp { transform:none; }
   .home .stmt::after { font-size:70cqw; right:-4cqw; top:30%; }
   .home .stmt.flip::after { left:auto; right:-4cqw; }
 }
+
+
+/* The portrait from the approved design sits at the right edge of the hero. */
+.home .s1 .portrait { right:0; z-index:0; width:calc(60 * var(--u)); background-size:calc(111 * var(--u)) auto; background-position:right calc(-6.2 * var(--u)); clip-path:polygon(12% 0, 100% 0, 100% 100%, 0 100%, 0 66%, 12% 66%); translate:calc(var(--mx) * -9px) calc(var(--my) * -6px); transition:translate .6s cubic-bezier(.2,.7,.2,1); }
+/* The two ways in are drawn, not photographed. */
+.home .door.build { background:repeating-linear-gradient(0deg, #ffffff1f 0 1px, transparent 1px 44px), repeating-linear-gradient(90deg, #ffffff1f 0 1px, transparent 1px 44px), radial-gradient(circle at 88% 8%, #ffffff33 0 calc(12 * var(--u)), transparent calc(12 * var(--u) + 1px)), var(--b); }
+.home .door.earn { background:repeating-linear-gradient(0deg, #25253a14 0 1px, transparent 1px 44px), repeating-linear-gradient(90deg, #25253a14 0 1px, transparent 1px 44px), radial-gradient(circle at 10% 0, #ff8d78b3 0 calc(10 * var(--u)), transparent calc(10 * var(--u) + 1px)), var(--sun); }
+.home .earn .label { color:var(--ink); }
+.home .dart { position:absolute; right:calc(2 * var(--u)); top:calc(2 * var(--u)); display:flex; align-items:flex-end; gap:calc(1 * var(--u)); transition:translate .5s cubic-bezier(.2,.7,.2,1), rotate .5s cubic-bezier(.2,.7,.2,1); }
+.home .dart > svg { width:calc(15 * var(--u)); height:auto; }
+.home .dart > svg + svg { width:calc(17 * var(--u)); }
+.home .earn .dart { right:calc(3 * var(--u)); top:calc(5 * var(--u)); display:grid; justify-items:center; }
+.home .earn .dart > svg { width:calc(22 * var(--u)); order:2; }
+.home .earn .dart .five { margin:0 0 calc(-1.2 * var(--u)); }
+.home .door:hover .dart { translate:0 -8px; rotate:-1.5deg; }
+@container (max-width:850px) {
+  .home .s1 .portrait { order:2; right:auto; translate:none; width:100cqw; background-size:188cqw auto; background-position:right -10.5cqw; clip-path:polygon(10% 0, 100% 0, 100% 100%, 0 100%, 0 68%, 10% 68%); }
+  .home .dart > svg { width:30cqw; }
+  .home .dart > svg + svg { width:34cqw; }
+  .home .earn .dart > svg { width:46cqw; }
+  .home .earn .dart { top:22px; right:20px; }
+}
+
+.home .door .label::before { display:none; }

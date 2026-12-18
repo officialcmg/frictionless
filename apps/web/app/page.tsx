@@ -42,21 +42,13 @@ export default function Home() {
         <main>
           {/* Scene 1 · The question */}
           <section className="s1">
-            <div className="s1-stage">
-              <img className="s1-photo" src="/home/hero.webp" alt="A tester pauses to think while trying a product." width={1800} height={1012} fetchPriority="high" />
-              <figure className="s1-quote f" style={vars({ "--k": -14 })}>
-                <img src="/home/maya.webp" alt="" width={160} height={160} />
-                <figcaption><b>Maya</b> · First attempt</figcaption>
-                <blockquote>“Wait, is that a fee?”</blockquote>
-              </figure>
-              <span className="s1-pin f" style={vars({ "--k": 20 })} aria-hidden="true">1</span>
-              <svg className="s1-stamp f" style={vars({ "--k": -24 })} viewBox="0 0 120 120" aria-hidden="true">
-                <defs><path id="ring" d="M60 60m-44 0a44 44 0 1 1 88 0a44 44 0 1 1-88 0" /></defs>
-                <circle cx="60" cy="60" r="58" />
-                <text><textPath href="#ring">one screen · one task · five people · </textPath></text>
-                <path className="cursor" d="M50 44 74 55l-10 4 6 9-6 3-6-9-7 8z" />
-              </svg>
-            </div>
+            <div className="portrait" role="img" aria-label="A tester pauses to think. Maya, on a first attempt, asks: “Wait, is that a fee?”" />
+            <svg className="s1-stamp f" style={vars({ "--k": -24 })} viewBox="0 0 120 120" aria-hidden="true">
+              <defs><path id="ring" d="M60 60m-44 0a44 44 0 1 1 88 0a44 44 0 1 1-88 0" /></defs>
+              <circle cx="60" cy="60" r="58" />
+              <text><textPath href="#ring">one screen · one task · five people · </textPath></text>
+              <path className="cursor" d="M50 44 74 55l-10 4 6 9-6 3-6-9-7 8z" />
+            </svg>
             <div className="s1-copy">
               <h1><span>You built it.</span><span>Can they</span><em>use it?</em></h1>
               <p>Ask five people to try your product. See where they hesitate, what they expected, and what to fix.</p>
@@ -202,8 +194,8 @@ export default function Home() {
               {loop.map((step, i) => <h3 key={step} className={`node n${i + 1}`}><b>0{i + 1}</b>{step}</h3>)}
             </div>
             <div className="doors">
-              <Link className="door build" href="/studies"><span className="veil" /><span className="label">Run a test<ArrowUpRight aria-hidden="true" /></span></Link>
-              <Link className="door earn" href="/explore"><span className="veil" /><span className="label">Earn by testing<ArrowUpRight aria-hidden="true" /></span></Link>
+              <Link className="door build" href="/studies"><span className="dart" aria-hidden="true"><Booth /><Vault /></span><span className="label">Run a test<ArrowUpRight aria-hidden="true" /></span></Link>
+              <Link className="door earn" href="/explore"><span className="dart" aria-hidden="true"><Boat /><span className="five">{people.map((n) => <Face key={n} n={n} />)}</span></span><span className="label">Earn by testing<ArrowUpRight aria-hidden="true" /></span></Link>
             </div>
           </section>
         </main>
