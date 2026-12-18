@@ -30,6 +30,14 @@ export default function Home() {
   return (
     <div className="page">
       <section className="home">
+        {/* A short arrival: five testers are dealt onto the table, then the page lifts in. Purely visual, and it never blocks a click. */}
+        <div className="intro" aria-hidden="true">
+          {people.map((n, i) => <span className="icard" key={n} style={vars({ "--i": i })}><Face n={n} /><b>0{n}</b></span>)}
+          <div className="icore">
+            <svg viewBox="0 0 120 120"><circle className="dial" cx="60" cy="60" r="50" /><circle cx="60" cy="60" r="38" /><path className="needle" d="M47 40 80 55l-13 5 8 12-8 4-8-12-9 11z" /></svg>
+            <em>Loading</em><span className="pct" />
+          </div>
+        </div>
         <SiteHeader />
         <main>
           {/* Scene 1 · The question */}
@@ -119,7 +127,7 @@ export default function Home() {
           {/* Scene 3 · Three statements, one line running through them */}
           <section className="manifesto" id="solution">
             <div className="thread" aria-hidden="true" />
-            <article className="stmt" data-scene>
+            <article className="stmt" data-scene data-n="I">
               <div className="stmt-copy">
                 <div className="count">I &nbsp;/&nbsp; III</div>
                 <h2>{loop[0]}.</h2>
@@ -133,7 +141,7 @@ export default function Home() {
                 </Window>
               </div>
             </article>
-            <article className="stmt flip" data-scene>
+            <article className="stmt flip" data-scene data-n="II">
               <div className="stmt-copy">
                 <div className="count">II &nbsp;/&nbsp; III</div>
                 <h2>{loop[1]}.</h2>
@@ -154,7 +162,7 @@ export default function Home() {
                 </div>
               </div>
             </article>
-            <article className="stmt" data-scene>
+            <article className="stmt" data-scene data-n="III">
               <div className="stmt-copy">
                 <div className="count">III &nbsp;/&nbsp; III</div>
                 <h2>{loop[2]}.</h2>
@@ -184,7 +192,7 @@ export default function Home() {
           {/* Scene 4 · Night: the loop glows, and the question comes back */}
           <section className="night" data-scene>
             <p className="echo">You built it. <em>Can they use it?</em></p>
-            <div className="loop">
+            <div className="loop tilt">
               <div className="halo" aria-hidden="true" />
               <svg className="orbit" viewBox="0 0 400 400" aria-hidden="true">
                 <circle cx="200" cy="200" r="168" />
